@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../../api_service/fcm_service.dart';
@@ -11,6 +10,7 @@ import 'package:zymmanagement/user/features/notification/presentation/pages/user
 import 'package:zymmanagement/user/model/user_dashboard_response.dart';
 import '../cubit/user_dashboard_cubit.dart';
 import '../cubit/user_dashboard_state.dart';
+import '../../../selfscan/presentation/widgets/self_scan_button.dart';
 
 class UserHomePage extends StatefulWidget {
   const UserHomePage({super.key});
@@ -164,10 +164,20 @@ class _UserHomePageState extends State<UserHomePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          /// 1. TOP HEADER (Avatar, Greeting, ONLY Gate QR button, Notification Bell)
+                          /// 1. TOP HEADER (Avatar, Greeting, Notification Bell)
                           _buildTopHeader(context, member, gym, data, isTablet),
 
                           const SizedBox(height: 18),
+
+                          /// SELF CHECK-IN: member scans the QR fixed at the gym
+                          SelfScanButton(
+                            isTablet: isTablet,
+                            onMarked: () => context
+                                .read<UserDashboardCubit>()
+                                .fetchUserDashboard(forceRefresh: true),
+                          ),
+
+                          const SizedBox(height: 14),
 
                           /// 2. TODAY'S CHECK-IN STATUS BAR (Clean, no redundant QR button)
                           _buildTodayStatusBar(todayAttendance, isTablet),
@@ -216,7 +226,7 @@ class _UserHomePageState extends State<UserHomePage> {
   }
 
   /// -------------------------------------------------------------
-  /// 1. TOP HEADER (The SINGLE place for Gate QR)
+  /// 1. TOP HEADER
   /// -------------------------------------------------------------
   Widget _buildTopHeader(
     BuildContext context,
@@ -316,30 +326,6 @@ class _UserHomePageState extends State<UserHomePage> {
         ),
 
         const SizedBox(width: 8),
-
-        /// THE ONLY GATE QR BUTTON IN DASHBOARD
-        if (data?.member?.qrToken != null)
-          GestureDetector(
-            onTap: () => _showQrModal(context, data!),
-            child: Container(
-              height: isTablet ? 48 : 42,
-              width: isTablet ? 48 : 42,
-              margin: const EdgeInsets.only(right: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEDE9FE),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFFDDD6FE),
-                  width: 1,
-                ),
-              ),
-              child: const Icon(
-                Icons.qr_code_rounded,
-                color: Color(0xFF6C63FF),
-                size: 22,
-              ),
-            ),
-          ),
 
         /// Notification Bell with Badge
         Container(
@@ -550,7 +536,7 @@ class _UserHomePageState extends State<UserHomePage> {
                   ),
                 ),
                 Text(
-                  "Use the top QR button to check in at gym gate",
+                  "Tap Scan Gym QR above to check in at the gym",
                   style: TextStyle(
                     fontSize: 11.5,
                     color: Color(0xFF6D28D9),
@@ -1207,175 +1193,6 @@ class _UserHomePageState extends State<UserHomePage> {
         ),
       ),
     );
-  }
-
-  /// -------------------------------------------------------------
-  /// QR CODE GATE PASS MODAL (Triggered only from topbar)
-  /// -------------------------------------------------------------
-  void _showQrModal(BuildContext context, MemberDetailsData data) {
-    final String qrToken = data.member?.qrToken ?? "";
-    final String memberName = data.member?.name ?? "Member";
-    final String gymName = data.gym?.gymName ?? "Gym";
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(32),
-              topRight: Radius.circular(32),
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                /// Grab Handle
-                Container(
-                  height: 4,
-                  width: 42,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                /// Title
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEDE9FE),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.qr_code_2_rounded,
-                        color: Color(0xFF6C63FF),
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      "Gate Entry QR Pass",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  "$memberName • $gymName",
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF64748B),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                /// QR Card Frame
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF6C63FF).withValues(alpha: 0.12),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: qrToken.isNotEmpty
-                      ? QrImageView(
-                          data: qrToken,
-                          version: QrVersions.auto,
-                          size: 210,
-                          backgroundColor: Colors.white,
-                        )
-                      : Container(
-                          height: 210,
-                          width: 210,
-                          alignment: Alignment.center,
-                          child: const Text("No QR token found"),
-                        ),
-                ),
-
-                const SizedBox(height: 20),
-
-                /// Guidance Chip
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.light_mode_outlined, size: 16, color: Color(0xFF64748B)),
-                      SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          "Increase brightness for quick scan",
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF475569),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 22),
-
-                /// Close Button
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F172A),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: const Text(
-                      "Done",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ).then((_) {
-      if (context.mounted) {
-        context.read<UserDashboardCubit>().fetchUserDashboard(forceRefresh: true);
-      }
-    });
   }
 
   /// Gym Info Dialog

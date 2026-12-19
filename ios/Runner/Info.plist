@@ -6,6 +6,9 @@
 <key>NSCameraUsageDescription</key>
 <string>Camera permission required for QR scanning</string>
 
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Your location is checked only when you scan the gym QR, to confirm you are at the gym. It is not stored or tracked.</string>
+
 
 
 	<key>CADisableMinimumFrameDurationOnPhone</key>

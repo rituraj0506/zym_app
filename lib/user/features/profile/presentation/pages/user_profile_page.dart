@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -19,7 +18,6 @@ class UserProfilePage extends StatefulWidget {
 }
 
 class _UserProfilePageState extends State<UserProfilePage> {
-  bool showLargeQr = false;
 
   bool _isTablet(BuildContext context) {
     return MediaQuery.of(context).size.width >= 600;
@@ -216,11 +214,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             expiryDate: profile?.expiryDate,
                             isTablet: isTablet,
                           ),
-
-                          const SizedBox(height: 20),
-
-                          /// 3. INTERACTIVE DIGITAL GATE PASS QR
-                          _buildQrPassCard(profile?.qrToken ?? "", isTablet),
 
                           const SizedBox(height: 20),
 
@@ -704,149 +697,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
           ),
         ),
       ],
-    );
-  }
-
-  /// -------------------------------------------------------------
-  /// 3. INTERACTIVE DIGITAL GATE PASS QR CARD
-  /// -------------------------------------------------------------
-  Widget _buildQrPassCard(String qrToken, bool isTablet) {
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          showLargeQr = !showLargeQr;
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-        width: double.infinity,
-        padding: EdgeInsets.all(isTablet ? 26 : 20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDE9FE),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.qr_code_2_rounded,
-                        color: Color(0xFF6C63FF),
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          "Gate Pass QR Code",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          showLargeQr ? "Tap to minimize" : "Tap to enlarge",
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                Icon(
-                  showLargeQr
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  color: Colors.grey.shade400,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            /// QR Code Frame
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-              height: showLargeQr ? (isTablet ? 340 : 270) : (isTablet ? 230 : 180),
-              width: showLargeQr ? (isTablet ? 340 : 270) : (isTablet ? 230 : 180),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
-                  width: 2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.12),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: qrToken.isNotEmpty
-                    ? QrImageView(
-                        data: qrToken,
-                        version: QrVersions.auto,
-                        backgroundColor: Colors.white,
-                        eyeStyle: const QrEyeStyle(
-                          eyeShape: QrEyeShape.square,
-                          color: Color(0xFF0F172A),
-                        ),
-                        dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: Color(0xFF0F172A),
-                        ),
-                      )
-                    : const Text(
-                        "No QR Code Available",
-                        style: TextStyle(color: Colors.grey),
-                      ),
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            const Text(
-              "Show this QR at reception or entry camera to check in",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF64748B),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

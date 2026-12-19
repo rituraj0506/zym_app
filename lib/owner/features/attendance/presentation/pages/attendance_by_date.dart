@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/attendance_source_badge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../models/attendance_by_date_response.dart';
@@ -526,6 +527,15 @@ class _AttendanceByDateState
                                   attendance
                                       .checkOutTime,
 
+                                  source:
+                                  attendance.source,
+
+                                  checkOutSource:
+                                  attendance.checkOutSource,
+
+                                  flagged:
+                                  attendance.flagged == true,
+
                                   isTablet:
                                   isTablet,
                                 ),
@@ -559,6 +569,12 @@ class _AttendanceByDateState
     required String? checkOutTime,
 
     required bool isTablet,
+
+    String? source,
+
+    String? checkOutSource,
+
+    bool flagged = false,
   }) {
 
     final formattedCheckIn =
@@ -671,27 +687,41 @@ class _AttendanceByDateState
 
               children: [
 
-                Text(
+                Row(
+                  children: [
 
-                  name,
+                    Flexible(
+                      child:
+                      Text(
 
-                  maxLines: 1,
+                        name,
 
-                  overflow:
-                  TextOverflow
-                      .ellipsis,
+                        maxLines: 1,
 
-                  style:
-                  TextStyle(
+                        overflow:
+                        TextOverflow
+                            .ellipsis,
 
-                    fontSize:
-                    isTablet
-                        ? 18
-                        : 14,
+                        style:
+                        TextStyle(
 
-                    fontWeight:
-                    FontWeight.w700,
-                  ),
+                          fontSize:
+                          isTablet
+                              ? 18
+                              : 14,
+
+                          fontWeight:
+                          FontWeight.w700,
+                        ),
+                      ),
+                    ),
+
+                    AttendanceSourceBadge(
+                      source: source,
+                      checkOutSource: checkOutSource,
+                      flagged: flagged,
+                    ),
+                  ],
                 ),
 
                 const SizedBox(

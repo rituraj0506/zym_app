@@ -43,6 +43,14 @@ class PresentMemberData {
   final String? attendanceDate;
   final String? status;
   final bool? autoCheckout;
+
+  /// How the check-in / check-out was made: scan, manual or self.
+  /// Old records have none (= scan).
+  final String? source;
+  final String? checkOutSource;
+
+  /// Doubtful self-scan (mock location / weak GPS). Old records: false.
+  final bool flagged;
   final String? createdAt;
   final String? updatedAt;
   final int? v;
@@ -56,6 +64,9 @@ class PresentMemberData {
     this.attendanceDate,
     this.status,
     this.autoCheckout,
+    this.source,
+    this.checkOutSource,
+    this.flagged = false,
     this.createdAt,
     this.updatedAt,
     this.v,
@@ -75,6 +86,9 @@ class PresentMemberData {
       attendanceDate: json['attendanceDate'],
       status: json['status'],
       autoCheckout: json['autoCheckout'],
+      source: json['source'],
+      checkOutSource: json['checkOutSource'],
+      flagged: json['flagged'] == true,
       createdAt: json['createdAt'],
       updatedAt: json['updatedAt'],
       v: json['__v'],
@@ -91,6 +105,9 @@ class PresentMemberData {
       'attendanceDate': attendanceDate,
       'status': status,
       'autoCheckout': autoCheckout,
+      'source': source,
+      'checkOutSource': checkOutSource,
+      'flagged': flagged,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       '__v': v,

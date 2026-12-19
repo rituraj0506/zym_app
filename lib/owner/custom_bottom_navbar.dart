@@ -49,18 +49,19 @@ class CustomBottomNav extends StatelessWidget {
             index: 1,
           ),
 
+          // space for the centre Gym QR button
           const SizedBox(width: 40),
 
           _navItem(
             icon: Icons.fact_check_outlined,
             label: "Attendance",
-            index: 3,
+            index: 2,
           ),
 
           _navItem(
             icon: Icons.person_outline_rounded,
             label: "Profile",
-            index: 4,
+            index: 3,
           ),
         ],
       ),

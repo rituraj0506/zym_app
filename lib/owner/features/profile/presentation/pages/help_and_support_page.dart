@@ -27,7 +27,7 @@ class _HelpAndSupportPageState extends State<HelpAndSupportPage> {
     {
       "question": "How does QR attendance work?",
       "answer":
-          "Members can display their digital QR code from their app. As a gym owner, tap the 'QR Scanner' icon in the center of the bottom navigation bar to scan and record daily attendance instantly."
+          "Tap the QR button in the centre of the bottom bar to open your gym's attendance QR. Print it or keep it open at the desk. Members scan it with the app inside the gym to check in and check out (it only works at the gym's saved location). For a member without a phone, open their profile and tap 'Mark Attendance'; it shows as Manual in the attendance list."
     },
     {
       "question": "How can I download member fee receipts?",

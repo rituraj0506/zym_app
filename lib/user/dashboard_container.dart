@@ -4,6 +4,9 @@ import 'package:zymmanagement/user/features/profile/presentation/pages/user_prof
 import 'package:zymmanagement/user/user_bottom_navbar.dart';
 import '../theme/app_colors.dart';
 import 'api_service/fcm_service.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'features/home/presentation/cubit/user_dashboard_cubit.dart';
+import 'features/selfscan/presentation/pages/self_scan_page.dart';
 
 class DashboardContainer extends StatefulWidget {
   const DashboardContainer({super.key});
@@ -32,6 +35,18 @@ class _DashboardContainerState extends State<DashboardContainer> {
     const UserProfilePage(),
 
   ];
+
+  /// Centre button: scan the gym's attendance QR. Always visible, on every tab,
+  /// even if the dashboard didn't load.
+  Future<void> openSelfScan() async {
+    final marked = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const SelfScanPage()),
+    );
+    if (marked == true && mounted) {
+      context.read<UserDashboardCubit>().fetchUserDashboard(forceRefresh: true);
+    }
+  }
 
   void onTabTapped(int index) {
     setState(() {
@@ -87,7 +102,34 @@ class _DashboardContainerState extends State<DashboardContainer> {
 
         body: screens[selectedIndex],
 
+        floatingActionButton: GestureDetector(
+          onTap: openSelfScan,
+          child: Container(
+            height: 64,
+            width: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [AppColors.gradientStart, AppColors.gradientEnd],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.35),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.qr_code_scanner_rounded,
+              color: Colors.white,
+              size: 30,
+              semanticLabel: "Scan Gym QR",
+            ),
+          ),
+        ),
 
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
 
         bottomNavigationBar: UserBottomNavbar(
           selectedIndex: selectedIndex,

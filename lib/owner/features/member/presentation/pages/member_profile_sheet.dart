@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../owner/models/member_response.dart';
+import '../../../attendance/presentation/widgets/manual_attendance_button.dart';
 
 class MemberProfileSheet extends StatelessWidget {
   final MemberData member;
@@ -372,6 +373,15 @@ class MemberProfileSheet extends StatelessWidget {
                   // Attendance & Activity Card
                   _buildSectionHeader("ACTIVITY & ATTENDANCE"),
                   const SizedBox(height: 8),
+
+                  // Owner marks attendance by hand (member came without a phone)
+                  ManualAttendanceButton(
+                    memberId: member.id,
+                    memberName: member.user?.name ?? member.name,
+                    isActive: member.memberStatus.toLowerCase() == "active",
+                  ),
+                  const SizedBox(height: 12),
+
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -393,14 +403,6 @@ class MemberProfileSheet extends StatelessWidget {
                           value: member.lastAttendanceDate != null
                               ? _formatDate(member.lastAttendanceDate)
                               : "Never visited yet",
-                        ),
-                        const Divider(height: 20),
-                        _buildInfoRow(
-                          icon: Icons.qr_code_2_rounded,
-                          label: "QR Token Status",
-                          value: member.qrToken.isNotEmpty
-                              ? "Active & Linked"
-                              : "Not Generated",
                         ),
                       ],
                     ),

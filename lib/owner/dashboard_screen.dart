@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:zymmanagement/owner/features/attendance/presentation/pages/attendance_details_page.dart';
 import 'package:zymmanagement/owner/features/member/presentation/pages/member_details_page.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/profile_page.dart';
-import 'package:zymmanagement/owner/features/qr/presentation/pages/qr_scanner_page.dart';
+import 'package:zymmanagement/owner/features/selfscan/presentation/pages/gym_attendance_settings_page.dart';
 import '../theme/app_colors.dart';
 import 'custom_bottom_navbar.dart';
 import 'features/home/presentation/pages/owner_dashboard_page.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 
 class DashboardScreen extends StatefulWidget {
@@ -33,57 +32,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 
 
-  Future<void> openScanner() async {
-
-    final status = await Permission.camera.request();
-
-    if (status.isGranted) {
-
-      setState(() {
-        selectedIndex = 2;
-      });
-
-    } else if (status.isDenied) {
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Camera permission is required to scan QR.",
-          ),
-        ),
-      );
-
-    } else if (status.isPermanentlyDenied) {
-
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text("Camera Permission"),
-          content: const Text(
-            "Please enable camera permission from settings.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel"),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(context);
-                await openAppSettings();
-              },
-              child: const Text("Settings"),
-            ),
-          ],
-        ),
-      );
-    }
+  /// Centre button: the gym's attendance QR (owner can keep it open on the desk;
+  /// members scan it with their app).
+  void openGymQr() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const GymAttendanceSettingsPage()),
+    );
   }
 
   final List<Widget> screens = [
     const OwnerDashboardPage(),
     const MemberDetailsPage(),
-    const QrScannerPage(),
     const  AttendanceDetailsPage(),
     const ProfilePage(),
   ];
@@ -146,9 +106,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         //   },
 
         floatingActionButton: GestureDetector(
-          onTap: () async {
-            await openScanner();
-          },
+          onTap: openGymQr,
 
           child: Container(
             height: 68,
@@ -174,7 +132,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
 
             child: const Icon(
-              Icons.qr_code_scanner_rounded,
+              Icons.qr_code_2_rounded,
               color: Colors.white,
               size: 32,
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/attendance_source_badge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
@@ -689,6 +690,15 @@ class _AttendanceDetailsPageState
 
                                       : "",
 
+                                  source:
+                                  member.source,
+
+                                  checkOutSource:
+                                  member.checkOutSource,
+
+                                  flagged:
+                                  member.flagged == true,
+
                                   isTablet:
                                   isTablet,
                                 ),
@@ -835,6 +845,12 @@ class _AttendanceDetailsPageState
     required String checkOutTime,
 
     required bool isTablet,
+
+    String? source,
+
+    String? checkOutSource,
+
+    bool flagged = false,
   }) {
 
     final formattedCheckIn =
@@ -942,18 +958,32 @@ class _AttendanceDetailsPageState
 
               children: [
 
-                Text(
-                  name,
+                Row(
+                  children: [
 
-                  style: TextStyle(
-                    fontSize:
-                    isTablet
-                        ? 20
-                        : 12,
+                    Flexible(
+                      child:
+                      Text(
+                        name,
 
-                    fontWeight:
-                    FontWeight.w700,
-                  ),
+                        style: TextStyle(
+                          fontSize:
+                          isTablet
+                              ? 20
+                              : 12,
+
+                          fontWeight:
+                          FontWeight.w700,
+                        ),
+                      ),
+                    ),
+
+                    AttendanceSourceBadge(
+                      source: source,
+                      checkOutSource: checkOutSource,
+                      flagged: flagged,
+                    ),
+                  ],
                 ),
 
                 const SizedBox(

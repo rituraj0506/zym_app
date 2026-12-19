@@ -39,6 +39,8 @@ class UserBottomNavbar extends StatelessWidget {
                 label: "Home",
                 index: 0,
               ),
+              // space for the centre Scan Gym QR button
+              const SizedBox(width: 56),
               _navItem(
                 icon: Icons.person_outline_rounded,
                 activeIcon: Icons.person_rounded,

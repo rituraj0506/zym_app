@@ -18,6 +18,7 @@ import 'change_password_page.dart';
 import 'create_gym_profile_page.dart';
 import 'gym_details_page.dart';
 import 'help_and_support_page.dart';
+import '../../../selfscan/presentation/pages/gym_attendance_settings_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -720,6 +721,26 @@ class _ProfilePageState
                                     ),
                                   );
 
+                              },
+                            ),
+
+                            divider(),
+
+                            profileRow(
+                              icon: Icons
+                                  .qr_code_2_rounded,
+
+                              title:
+                              "Self Check-in (Gym QR)",
+
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const GymAttendanceSettingsPage(),
+                                  ),
+                                );
                               },
                             ),
 

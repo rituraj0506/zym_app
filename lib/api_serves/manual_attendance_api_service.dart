@@ -2,22 +2,39 @@ import 'package:dio/dio.dart';
 
 import '../network/dio_client.dart';
 
-class QrScannerApiService {
+/// Owner marks a member's attendance by hand (POST /attendance/manual).
+class ManualAttendanceApiService {
 
+  /// OWNER MARKS A MEMBER BY HAND (member came without a phone).
+  /// Same rules and response as the member's self check-in.
   static Future<Map<String, dynamic>>
-  checkInCheckOut({
-    required String qrToken,
-  }) async {
+  markManual({
+    required String memberId,
+  }) {
+
+    return _markAttendance(
+      "/attendance/manual",
+      {
+        "memberId": memberId,
+      },
+    );
+  }
+
+
+  /// Returns the response on success; throws {"type", "message"} otherwise.
+  static Future<Map<String, dynamic>>
+  _markAttendance(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
 
     try {
 
       final response =
       await DioClient.dio.post(
-        "/attendance/scan-qr",
+        path,
 
-        data: {
-          "qrToken": qrToken,
-        },
+        data: body,
       );
 
       final data =
@@ -58,10 +75,15 @@ class QrScannerApiService {
         "RESPONSE : ${e.response?.data}",
       );
 
+      final responseData =
+          e.response?.data;
+
       final data =
-      Map<String, dynamic>.from(
-        e.response?.data ?? {},
-      );
+      responseData is Map
+          ? Map<String, dynamic>.from(
+              responseData,
+            )
+          : <String, dynamic>{};
 
       throw {
 
@@ -71,7 +93,9 @@ class QrScannerApiService {
 
         "message":
         data["message"] ??
-            "Something went wrong",
+            (e.error is String
+                ? e.error
+                : "Something went wrong"),
       };
     }
   }
