@@ -109,6 +109,8 @@ class InActiveMemberCubit
           response
               .inactiveAfterDays ??
               0,
+
+          total: response.pagination?.totalMembers,
         ),
       );
 

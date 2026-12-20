@@ -1,99 +1,130 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../theme/app_colors.dart';
-import '../../../../../utils/image_helper.dart';
+// PHOTO (disabled, see PHOTOS.md): import '../../../../../utils/image_helper.dart';
+import '../../../../models/gym_profile_response.dart';
 import '../cubit/gym_profile_cubit.dart';
 import '../cubit/gym_profile_state.dart';
 
+/// "05:30 AM" -> 5:30; null when the text is not a time.
+TimeOfDay? parseGymTime(String text) {
+  final m = RegExp(
+    r'^\s*(\d{1,2}):(\d{2})\s*([AaPp][Mm])\s*$',
+  ).firstMatch(text);
+  if (m == null) return null;
+  var h = int.parse(m.group(1)!);
+  final min = int.parse(m.group(2)!);
+  if (h < 1 || h > 12 || min > 59) return null;
+  final pm = m.group(3)!.toUpperCase() == 'PM';
+  if (h == 12) h = 0;
+  return TimeOfDay(hour: pm ? h + 12 : h, minute: min);
+}
+
+/// 5:30 -> "05:30 AM" (the format already stored for gyms).
+String formatGymTime(TimeOfDay t) {
+  final h = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
+  final period = t.period == DayPeriod.am ? 'AM' : 'PM';
+  return '${h.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} $period';
+}
+
+/// Edit the gym's name, description, address and opening hours.
 class UpdateGymProfilePage extends StatefulWidget {
   const UpdateGymProfilePage({super.key});
 
   @override
-  State<UpdateGymProfilePage> createState() =>
-      _UpdateGymProfilePageState();
+  State<UpdateGymProfilePage> createState() => _UpdateGymProfilePageState();
 }
 
-class _UpdateGymProfilePageState
-    extends State<UpdateGymProfilePage> {
-
+class _UpdateGymProfilePageState extends State<UpdateGymProfilePage> {
   final formKey = GlobalKey<FormState>();
 
-  final gymNameController =
-  TextEditingController();
+  final gymNameController = TextEditingController();
+  final descriptionController = TextEditingController();
+  final addressController = TextEditingController();
+  final cityController = TextEditingController();
+  final stateController = TextEditingController();
+  final pincodeController = TextEditingController();
+  String openingTime = '';
+  String closingTime = '';
 
-  final addressController =
-  TextEditingController();
-
-  final cityController =
-  TextEditingController();
-
-  final stateController =
-  TextEditingController();
-
-  final pincodeController =
-  TextEditingController();
-
-  final descriptionController =
-  TextEditingController();
-
-  final openingTimeController =
-  TextEditingController();
-
-  final closingTimeController =
-  TextEditingController();
-
+  // PHOTO (disabled, see PHOTOS.md): no photo is picked; always null.
   File? selectedImage;
 
-  String networkImage = "";
+  /// The values as loaded, to know whether anything changed.
+  Map<String, String> _original = const {};
+  bool _filled = false;
+  bool _saving = false;
 
-  bool isDataFilled = false;
+  List<TextEditingController> get _controllers => [
+    gymNameController,
+    descriptionController,
+    addressController,
+    cityController,
+    stateController,
+    pincodeController,
+  ];
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-
-    final state =
-        context.read<GymProfileCubit>().state;
-
-    if (state is GymProfileDataSuccess &&
-        !isDataFilled) {
-
-      final gym = state.profile.data;
-
-      gymNameController.text =
-          gym?.gymName ?? "";
-
-      addressController.text =
-          gym?.address ?? "";
-
-      cityController.text =
-          gym?.city ?? "";
-
-      stateController.text =
-          gym?.state ?? "";
-
-      pincodeController.text =
-          gym?.pincode ?? "";
-
-      descriptionController.text =
-          gym?.description ?? "";
-
-      openingTimeController.text =
-          gym?.openingTime ?? "";
-
-      closingTimeController.text =
-          gym?.closingTime ?? "";
-
-      networkImage =
-          gym?.gymImage ?? "";
-
-      isDataFilled = true;
+  void initState() {
+    super.initState();
+    for (final c in _controllers) {
+      c.addListener(_onEdited);
+    }
+    final s = context.read<GymProfileCubit>().state;
+    if (s is GymProfileDataSuccess) {
+      _fill(s.profile.data);
+    } else {
+      // Opened before the gym was loaded: load it, then fill the form.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => context.read<GymProfileCubit>().getGymProfile(),
+      );
     }
   }
 
+  void _onEdited() => setState(() {});
+
+  void _fill(GymData? gym) {
+    gymNameController.text = gym?.gymName ?? '';
+    descriptionController.text = gym?.description ?? '';
+    addressController.text = gym?.address ?? '';
+    cityController.text = gym?.city ?? '';
+    stateController.text = gym?.state ?? '';
+    pincodeController.text = gym?.pincode ?? '';
+    openingTime = gym?.openingTime ?? '';
+    closingTime = gym?.closingTime ?? '';
+    _original = _values();
+    _filled = true;
+  }
+
+  Map<String, String> _values() => {
+    'gymName': gymNameController.text.trim(),
+    'description': descriptionController.text.trim(),
+    'address': addressController.text.trim(),
+    'city': cityController.text.trim(),
+    'state': stateController.text.trim(),
+    'pincode': pincodeController.text.trim(),
+    'openingTime': openingTime.trim(),
+    'closingTime': closingTime.trim(),
+  };
+
+  bool get _changed {
+    final now = _values();
+    return _original.entries.any((e) => now[e.key] != e.value);
+  }
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /* PHOTO (disabled, see PHOTOS.md)
   Future<void> pickImage() async {
     final source = await ImageHelper.showImageSourceDialog(
       context,
@@ -127,761 +158,502 @@ class _UpdateGymProfilePageState
       });
     }
   }
+  */
 
-  Future<void> pickTime(
-      TextEditingController controller,
-      ) async {
-
-    final TimeOfDay? pickedTime =
-    await showTimePicker(
+  Future<void> _pickTime({required bool opening}) async {
+    final current = parseGymTime(opening ? openingTime : closingTime);
+    final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.now(),
+      initialTime:
+          current ??
+          (opening
+              ? const TimeOfDay(hour: 6, minute: 0)
+              : const TimeOfDay(hour: 22, minute: 0)),
+      helpText: opening ? 'Gym opens at' : 'Gym closes at',
     );
-
-    if (pickedTime != null) {
-
-      final hour =
-      pickedTime.hourOfPeriod == 0
-          ? 12
-          : pickedTime.hourOfPeriod;
-
-      final minute =
-      pickedTime.minute
-          .toString()
-          .padLeft(2, '0');
-
-      final period =
-      pickedTime.period ==
-          DayPeriod.am
-          ? "AM"
-          : "PM";
-
-      controller.text =
-      "$hour:$minute $period";
-    }
+    if (picked == null) return;
+    setState(() {
+      if (opening) {
+        openingTime = formatGymTime(picked);
+      } else {
+        closingTime = formatGymTime(picked);
+      }
+    });
   }
 
-  @override
-  void dispose() {
+  void _save() {
+    FocusScope.of(context).unfocus();
+    if (!formKey.currentState!.validate()) return;
+    if (openingTime.trim().isEmpty || closingTime.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please set both opening and closing time'),
+        ),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    final v = _values();
+    context.read<GymProfileCubit>().updateGymProfile(
+      gymName: v['gymName']!,
+      address: v['address']!,
+      city: v['city']!,
+      stateName: v['state']!,
+      pincode: v['pincode']!,
+      description: v['description']!,
+      openingTime: v['openingTime']!,
+      closingTime: v['closingTime']!,
+      image: selectedImage,
+    );
+  }
 
-    gymNameController.dispose();
-
-    addressController.dispose();
-
-    cityController.dispose();
-
-    stateController.dispose();
-
-    pincodeController.dispose();
-
-    descriptionController.dispose();
-
-    openingTimeController.dispose();
-
-    closingTimeController.dispose();
-
-    super.dispose();
+  Future<bool> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('Your changes to the gym details are not saved.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+            ),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    return discard == true;
   }
 
   @override
   Widget build(BuildContext context) {
-
-    return Scaffold(
-      backgroundColor:
-      const Color(0xFFF5F7FB),
-
-      appBar: AppBar(
-        elevation: 0,
-
-        backgroundColor:
-        Colors.transparent,
-
-        foregroundColor:
-        Colors.black,
-
-        centerTitle: true,
-
-        title: const Text(
-          "Update Gym Profile",
-
-          style: TextStyle(
-            fontWeight:
-            FontWeight.bold,
-          ),
-        ),
-      ),
-
-      body: BlocConsumer<
-          GymProfileCubit,
-          GymProfileState>(
-
-        listener: (context, state) {
-
-          /// UPDATED SUCCESS
-          if (state is GymProfileDataSuccess) {
-
-            ScaffoldMessenger.of(context)
-                .showSnackBar(
-
-              const SnackBar(
-                content: Text(
-                  "Gym profile updated successfully",
+    return BlocConsumer<GymProfileCubit, GymProfileState>(
+      listener: (context, state) {
+        if (state is GymProfileDataSuccess) {
+          if (_saving) {
+            // Our own save finished.
+            _saving = false;
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('Gym details saved')));
+            Navigator.pop(context, true);
+          } else if (!_filled) {
+            setState(() => _fill(state.profile.data));
+          }
+        }
+        if (state is GymProfileError && _saving) {
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_clean(state.message))));
+        }
+      },
+      builder: (context, state) {
+        final busy = _saving || state is GymProfileUpdateLoading;
+        return PopScope(
+          canPop: !_changed || busy,
+          onPopInvokedWithResult: (didPop, _) async {
+            if (didPop) return;
+            if (await _confirmDiscard() && context.mounted)
+              Navigator.pop(context);
+          },
+          child: GestureDetector(
+            onTap: () => FocusScope.of(context).unfocus(),
+            child: Scaffold(
+              backgroundColor: AppColors.background,
+              appBar: AppBar(
+                backgroundColor: AppColors.background,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                titleSpacing: Navigator.of(context).canPop() ? 0 : 18,
+                title: const Text(
+                  'Edit gym',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-            );
-
-            Navigator.pop(context);
-          }
-
-          /// ERROR
-          if (state is GymProfileError) {
-
-            ScaffoldMessenger.of(context)
-                .showSnackBar(
-
-              SnackBar(
-                content: Text(state.message),
-              ),
-            );
-          }
-        },
-
-        builder: (context, state) {
-
-          final bool isLoading =
-          state
-          is GymProfileUpdateLoading;
-
-          return SingleChildScrollView(
-            padding:
-            const EdgeInsets.all(18),
-
-            child: Form(
-              key: formKey,
-
-              child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-
-                children: [
-
-                  /// TOP CARD
-                  Container(
-                    width:
-                    double.infinity,
-
-                    padding:
-                    const EdgeInsets
-                        .all(22),
-
-                    decoration:
-                    BoxDecoration(
-
-                      gradient:
-                      const LinearGradient(
-                        colors: [
-
-                          Color(0xFF8B5CF6),
-
-                          Color(0xFF6D28D9),
-                        ],
-                      ),
-
-                      borderRadius:
-                      BorderRadius.circular(
-                          30),
-
-                      boxShadow: [
-
-                        BoxShadow(
-                          color: Colors
-                              .deepPurple
-                              .withOpacity(.18),
-
-                          blurRadius: 22,
-
-                          offset:
-                          const Offset(
-                              0, 10),
-                        ),
-                      ],
-                    ),
-
-                    child: Column(
-                      children: [
-
-                        GestureDetector(
-                          onTap:
-                          pickImage,
-
-                          child: Stack(
-                            alignment:
-                            Alignment
-                                .bottomRight,
-
+              body: !_filled
+                  ? _notLoaded(state)
+                  : Form(
+                      key: formKey,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
                             children: [
-
-                              Container(
-                                padding:
-                                const EdgeInsets
-                                    .all(4),
-
-                                decoration:
-                                BoxDecoration(
-                                  shape:
-                                  BoxShape.circle,
-
-                                  border:
-                                  Border.all(
-                                    color:
-                                    Colors.white,
-
-                                    width: 3,
-                                  ),
+                              _section('Gym', [
+                                _field(
+                                  label: 'Gym name',
+                                  controller: gymNameController,
+                                  capitalization: TextCapitalization.words,
                                 ),
-
-                                child:
-                                CircleAvatar(
-                                  radius: 58,
-
-                                  backgroundColor:
-                                  Colors.white,
-
-                                  backgroundImage:
-                                      selectedImage != null
-                                          ? FileImage(
-                                              selectedImage!,
-                                            )
-                                          : (networkImage.trim().isNotEmpty &&
-                                                  networkImage.startsWith("http"))
-                                              ? NetworkImage(
-                                                  networkImage.replaceAll(
-                                                      "127.0.0.1", "10.0.2.2"),
-                                                )
-                                              : null,
-
-                                  child: (selectedImage == null &&
-                                          (networkImage.trim().isEmpty ||
-                                              !networkImage.startsWith("http")))
-                                      ? const Icon(
-                                          Icons.fitness_center_rounded,
-                                          size: 42,
-                                          color: Colors.deepPurple,
-                                        )
-                                      : null,
-                              ),
-                            ),
-
-                              Container(
-                                padding:
-                                const EdgeInsets
-                                    .all(8),
-
-                                decoration:
-                                const BoxDecoration(
-                                  color:
-                                  Colors.white,
-
-                                  shape:
-                                  BoxShape.circle,
+                                _field(
+                                  label: 'Description',
+                                  controller: descriptionController,
+                                  required: false,
+                                  hint:
+                                      'Facilities, trainers, timings for ladies…',
+                                  maxLines: 4,
+                                  maxLength: 300,
                                 ),
-
-                                child:
-                                const Icon(
-                                  Icons.edit,
-
-                                  size: 18,
-
-                                  color: Colors
-                                      .deepPurple,
+                              ]),
+                              _section('Address', [
+                                _field(
+                                  label: 'Street address',
+                                  controller: addressController,
+                                  capitalization: TextCapitalization.words,
                                 ),
-                              ),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: _field(
+                                        label: 'City',
+                                        controller: cityController,
+                                        capitalization:
+                                            TextCapitalization.words,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: _field(
+                                        label: 'State',
+                                        controller: stateController,
+                                        capitalization:
+                                            TextCapitalization.words,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                _field(
+                                  label: 'Pincode',
+                                  controller: pincodeController,
+                                  keyboardType: TextInputType.number,
+                                  formatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(6),
+                                  ],
+                                  validator: (v) =>
+                                      RegExp(r'^\d{6}$').hasMatch(v.trim())
+                                      ? null
+                                      : 'Enter the 6-digit pincode',
+                                ),
+                              ]),
+                              _section('Opening hours', [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _timeTile(
+                                        'Opens',
+                                        openingTime,
+                                        () => _pickTime(opening: true),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: _timeTile(
+                                        'Closes',
+                                        closingTime,
+                                        () => _pickTime(opening: false),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ]),
                             ],
                           ),
                         ),
-
-                        const SizedBox(
-                            height: 16),
-
-                        const Text(
-                          "Update Gym Photo",
-
-                          style: TextStyle(
-                            color:
-                            Colors.white,
-
-                            fontSize: 20,
-
-                            fontWeight:
-                            FontWeight.bold,
-                          ),
-                        ),
-
-                        const SizedBox(
-                            height: 6),
-
-                        const Text(
-                          "Tap image to change gym logo or cover image",
-
-                          textAlign:
-                          TextAlign.center,
-
-                          style: TextStyle(
-                            color:
-                            Colors.white70,
-
-                            fontSize: 13,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Text(
-                            "Max 200 KB • Auto-compressed",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                      ),
+                    ),
+              bottomNavigationBar: !_filled
+                  ? null
+                  : SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                        child: SizedBox(
+                          height: 50,
+                          child: FilledButton(
+                            onPressed: busy || !_changed ? null : _save,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              disabledBackgroundColor: AppColors.primary
+                                  .withValues(alpha: .4),
+                              disabledForegroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
+                            child: busy
+                                ? const SizedBox(
+                                    height: 22,
+                                    width: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    _changed
+                                        ? 'Save changes'
+                                        : 'No changes to save',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
-                  const SizedBox(
-                      height: 30),
+  String _clean(String m) =>
+      m.startsWith('Exception:') ? m.substring(10).trim() : m;
 
-                  const Text(
-                    "Gym Information",
+  Widget _notLoaded(GymProfileState state) {
+    if (state is GymProfileError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 44,
+                color: AppColors.hint,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Could not load your gym',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _clean(state.message),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: () =>
+                    context.read<GymProfileCubit>().getGymProfile(),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return const Center(child: CircularProgressIndicator());
+  }
 
+  // ---------------------------------------------------------------- form parts
+
+  Widget _section(String title, List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(
+            title.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .6,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border.withValues(alpha: .7)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _field({
+    required String label,
+    required TextEditingController controller,
+    bool required = true,
+    String? hint,
+    int maxLines = 1,
+    int? maxLength,
+    TextInputType? keyboardType,
+    TextCapitalization capitalization = TextCapitalization.sentences,
+    List<TextInputFormatter>? formatters,
+    String? Function(String value)? validator,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
+            TextSpan(
+              text: label,
+              children: [
+                if (!required)
+                  const TextSpan(
+                    text: '  (optional)',
                     style: TextStyle(
-                      fontSize: 21,
-
-                      fontWeight:
-                      FontWeight.bold,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-
-                  const SizedBox(
-                      height: 18),
-
-                  buildField(
-                    controller:
-                    gymNameController,
-
-                    hint:
-                    "Gym Name",
-
-                    icon:
-                    Icons
-                        .fitness_center,
-                  ),
-
-                  buildField(
-                    controller:
-                    addressController,
-
-                    hint:
-                    "Address",
-
-                    icon:
-                    Icons
-                        .location_on_outlined,
-                  ),
-
-                  Row(
-                    children: [
-
-                      Expanded(
-                        child:
-                        buildField(
-                          controller:
-                          cityController,
-
-                          hint:
-                          "City",
-
-                          icon:
-                          Icons
-                              .location_city,
-                        ),
-                      ),
-
-                      const SizedBox(
-                          width: 12),
-
-                      Expanded(
-                        child:
-                        buildField(
-                          controller:
-                          stateController,
-
-                          hint:
-                          "State",
-
-                          icon:
-                          Icons
-                              .map_outlined,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  buildField(
-                    controller:
-                    pincodeController,
-
-                    hint:
-                    "Pincode",
-
-                    icon:
-                    Icons
-                        .pin_drop_outlined,
-
-                    keyboardType:
-                    TextInputType
-                        .number,
-                  ),
-
-                  buildField(
-                    controller:
-                    descriptionController,
-
-                    hint:
-                    "Description",
-
-                    icon:
-                    Icons
-                        .description_outlined,
-
-                    maxLines: 4,
-
-                    isRequired:
-                    false,
-                  ),
-
-                  Row(
-                    children: [
-
-                      Expanded(
-                        child:
-                        buildField(
-                          controller:
-                          openingTimeController,
-
-                          hint:
-                          "Opening Time",
-
-                          icon:
-                          Icons
-                              .access_time,
-
-                          readOnly:
-                          true,
-
-                          onTap: () {
-
-                            pickTime(
-                              openingTimeController,
-                            );
-                          },
-                        ),
-                      ),
-
-                      const SizedBox(
-                          width: 12),
-
-                      Expanded(
-                        child:
-                        buildField(
-                          controller:
-                          closingTimeController,
-
-                          hint:
-                          "Closing Time",
-
-                          icon:
-                          Icons
-                              .access_time_filled,
-
-                          readOnly:
-                          true,
-
-                          onTap: () {
-
-                            pickTime(
-                              closingTimeController,
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(
-                      height: 34),
-
-                  SizedBox(
-                    width:
-                    double.infinity,
-
-                    height: 58,
-
-                    child:
-                    ElevatedButton(
-
-                      onPressed:
-                      isLoading
-                          ? null
-                          : () {
-
-                        if (formKey
-                            .currentState!
-                            .validate()) {
-
-                          context
-                              .read<
-                              GymProfileCubit>()
-                              .updateGymProfile(
-
-                            gymName:
-                            gymNameController
-                                .text
-                                .trim(),
-
-                            address:
-                            addressController
-                                .text
-                                .trim(),
-
-                            city:
-                            cityController
-                                .text
-                                .trim(),
-
-                            stateName:
-                            stateController
-                                .text
-                                .trim(),
-
-                            pincode:
-                            pincodeController
-                                .text
-                                .trim(),
-
-                            description:
-                            descriptionController
-                                .text
-                                .trim(),
-
-                            openingTime:
-                            openingTimeController
-                                .text
-                                .trim(),
-
-                            closingTime:
-                            closingTimeController
-                                .text
-                                .trim(),
-
-                            image:
-                            selectedImage,
-                          );
-                        }
-                      },
-
-                      style:
-                      ElevatedButton
-                          .styleFrom(
-
-                        backgroundColor:
-                        AppColors
-                            .primary,
-
-                        elevation: 0,
-
-                        shape:
-                        RoundedRectangleBorder(
-                          borderRadius:
-                          BorderRadius
-                              .circular(
-                              18),
-                        ),
-                      ),
-
-                      child:
-                      isLoading
-
-                          ? const SizedBox(
-                        height:
-                        24,
-
-                        width:
-                        24,
-
-                        child:
-                        CircularProgressIndicator(
-                          color:
-                          Colors
-                              .white,
-
-                          strokeWidth:
-                          2.5,
-                        ),
-                      )
-
-                          : const Text(
-                        "Update Gym",
-
-                        style:
-                        TextStyle(
-                          fontSize:
-                          17,
-
-                          fontWeight:
-                          FontWeight
-                              .bold,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(
-                      height: 30),
-                ],
+              ],
+            ),
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: controller,
+            maxLines: maxLines,
+            maxLength: maxLength,
+            keyboardType: keyboardType,
+            textCapitalization: capitalization,
+            inputFormatters: formatters,
+            style: const TextStyle(fontSize: 15),
+            validator: (value) {
+              final v = value ?? '';
+              if (required && v.trim().isEmpty) return '$label is required';
+              if (v.trim().isEmpty) return null;
+              return validator?.call(v);
+            },
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.inputFill,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 14,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(
+                  color: AppColors.border.withValues(alpha: .9),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.4,
+                ),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFDC2626)),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: Color(0xFFDC2626),
+                  width: 1.4,
+                ),
               ),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
 
-  Widget buildField({
-
-    required TextEditingController
-    controller,
-
-    required String hint,
-
-    required IconData icon,
-
-    int maxLines = 1,
-
-    TextInputType? keyboardType,
-
-    bool isRequired = true,
-
-    VoidCallback? onTap,
-
-    bool readOnly = false,
-
-  }) {
-
+  Widget _timeTile(String label, String value, VoidCallback onTap) {
     return Padding(
-      padding:
-      const EdgeInsets.only(
-          bottom: 16),
-
-      child: TextFormField(
-        controller: controller,
-
-        maxLines: maxLines,
-
-        keyboardType:
-        keyboardType,
-
-        readOnly: readOnly,
-
-        onTap: onTap,
-
-        validator: (value) {
-
-          if (isRequired &&
-              (value == null ||
-                  value.trim().isEmpty)) {
-
-            return "Required";
-          }
-
-          return null;
-        },
-
-        decoration:
-        InputDecoration(
-
-          hintText: hint,
-
-          prefixIcon: Icon(
-            icon,
-
-            color:
-            AppColors.primary,
-          ),
-
-          filled: true,
-
-          fillColor:
-          Colors.white,
-
-          contentPadding:
-          const EdgeInsets
-              .symmetric(
-            horizontal: 18,
-            vertical: 18,
-          ),
-
-          border:
-          OutlineInputBorder(
-
-            borderRadius:
-            BorderRadius
-                .circular(18),
-
-            borderSide:
-            BorderSide.none,
-          ),
-
-          enabledBorder:
-          OutlineInputBorder(
-
-            borderRadius:
-            BorderRadius
-                .circular(18),
-
-            borderSide:
-            BorderSide(
-              color: Colors
-                  .grey
-                  .shade200,
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
           ),
-
-          focusedBorder:
-          OutlineInputBorder(
-
-            borderRadius:
-            BorderRadius
-                .circular(18),
-
-            borderSide:
-            BorderSide(
-              color:
-              AppColors
-                  .primary,
-
-              width: 1.5,
+          const SizedBox(height: 8),
+          Material(
+            color: AppColors.inputFill,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.border.withValues(alpha: .9),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule_rounded,
+                      size: 19,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        value.isEmpty ? 'Set time' : value,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: value.isEmpty
+                              ? AppColors.hint
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

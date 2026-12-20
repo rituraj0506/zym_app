@@ -1,6 +1,6 @@
 class MonthlyCollection {
   final bool? success;
-  final int? totalCollection;
+  final num? totalCollection;
 
   MonthlyCollection({
     this.success,
@@ -12,7 +12,7 @@ class MonthlyCollection {
       ) {
     return MonthlyCollection(
       success: json['success'] as bool?,
-      totalCollection: json['totalCollection'] as int?,
+      totalCollection: json['totalCollection'] as num?,
     );
   }
 

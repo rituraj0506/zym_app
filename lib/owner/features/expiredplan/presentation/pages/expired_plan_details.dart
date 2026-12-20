@@ -1,56 +1,134 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:zymmanagement/owner/features/expiredplan/presentation/pages/renew_member_page.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../../theme/app_colors.dart';
+import '../../../../widgets/segmented_tabs.dart';
+import '../../../home/presentation/cubit/owner_dashboard_cubit.dart';
+import '../../../home/presentation/cubit/owner_dashboard_state.dart';
 import '../../../plan/presentation/cubit/plan_cubit.dart';
 import '../cubit/delete_member_cubit.dart';
 import '../cubit/expired_plan_cubit.dart';
 import '../cubit/expired_plan_state.dart';
 import '../cubit/renew_member_cubit.dart';
 import 'delete_member_page.dart';
+import 'renew_member_page.dart';
 
+/// One member on the Renewals page, from either list.
+class RenewalMember {
+  final String id;
+  final String name;
+  final String phone;
+  final String planName;
+  final DateTime? expiryDate;
+
+  const RenewalMember({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.planName,
+    required this.expiryDate,
+  });
+
+  /// The member's own name / number; older records only have them on the login user.
+  static RenewalMember from(dynamic m) {
+    String pick(String? own, String? fromUser) {
+      final o = (own ?? '').trim();
+      return o.isNotEmpty ? o : (fromUser ?? '').trim();
+    }
+
+    return RenewalMember(
+      id: (m.id as String?) ?? '',
+      name: pick(m.name as String?, m.user?.name as String?),
+      phone: pick(m.mobNo as String?, m.user?.mobNo as String?),
+      planName: ((m.plan?.planName as String?) ?? '').trim(),
+      expiryDate: m.expiryDate as DateTime?,
+    );
+  }
+}
+
+/// "Ends today", "Ends in 3 days", "Expired on 29 Oct" for a plan end date.
+String renewalStatus(DateTime? expiry, DateTime now) {
+  if (expiry == null) return 'No end date';
+  final e = expiry.toLocal();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(e.year, e.month, e.day);
+  final diff = day.difference(today).inDays;
+  if (diff < 0) {
+    if (diff == -1) return 'Expired yesterday';
+    return 'Expired on ${DateFormat(e.year == now.year ? 'd MMM' : 'd MMM yyyy').format(e)}';
+  }
+  if (diff == 0) return 'Ends today';
+  if (diff == 1) return 'Ends tomorrow';
+  return 'Ends in $diff days';
+}
+
+/// The WhatsApp reminder text for a member.
+String renewalReminder({
+  required String name,
+  required String gymName,
+  required DateTime? expiry,
+  required DateTime now,
+}) {
+  final first = name.trim().split(RegExp(r'\s+')).first;
+  final hi = first.isEmpty ? 'Hi' : 'Hi $first';
+  final gym = gymName.trim().isEmpty ? 'the gym' : gymName.trim();
+  if (expiry == null) return '$hi, please renew your membership at $gym.';
+  final e = expiry.toLocal();
+  final date = DateFormat('d MMM').format(e);
+  final ended = DateTime(
+    e.year,
+    e.month,
+    e.day,
+  ).isBefore(DateTime(now.year, now.month, now.day));
+  return ended
+      ? '$hi, your membership at $gym ended on $date. Renew now to continue your workouts.'
+      : '$hi, your membership at $gym ends on $date. Please renew to keep training without a break.';
+}
+
+/// Renewals: members whose plan ends in the next 7 days, and members whose
+/// plan has ended, with Remind (WhatsApp), Renew / Rejoin and Delete.
 class ExpiredMemberDetails extends StatefulWidget {
-  const ExpiredMemberDetails({super.key});
+  /// 0 = Expiring Soon, 1 = Expired.
+  final int initialTab;
+
+  const ExpiredMemberDetails({super.key, this.initialTab = 0});
 
   @override
   State<ExpiredMemberDetails> createState() => _ExpiredMemberDetailsState();
 }
 
 class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
-  int selectedTab = 0;
+  late int selectedTab = widget.initialTab;
+  final ScrollController _scrollController = ScrollController();
 
-  final ScrollController _scrollController =
-  ScrollController();
+  static const _amber = Color(0xFFD97706);
+  static const _red = Color(0xFFDC2626);
+  static const _whatsapp = Color(0xFF25D366);
 
   @override
   void initState() {
     super.initState();
-
     Future.microtask(() {
       if (!mounted) return;
       context.read<ExpiredPlanCubit>().fetchAll();
     });
-
     _scrollController.addListener(_onScroll);
   }
 
   void _onScroll() {
-
-    if (_scrollController.position.pixels >=
+    if (_scrollController.position.pixels <
         _scrollController.position.maxScrollExtent - 200) {
-
-      final cubit =
-      context.read<ExpiredPlanCubit>();
-
-      if (selectedTab == 0) {
-
-        cubit.loadMoreExpiringSoon();
-
-      } else {
-
-        cubit.loadMoreExpired();
-      }
+      return;
+    }
+    final cubit = context.read<ExpiredPlanCubit>();
+    if (selectedTab == 0) {
+      cubit.loadMoreExpiringSoon();
+    } else {
+      cubit.loadMoreExpired();
     }
   }
 
@@ -60,12 +138,14 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
     super.dispose();
   }
 
-  void _openRenewOrRejoinSheet(
-    BuildContext context,
-    String memberId, {
-    DateTime? expiryDate,
-    bool allowRejoin = true,
-  }) {
+  String get _gymName {
+    final s = context.read<OwnerDashboardCubit>().state;
+    return s is OwnerDashboardLoaded
+        ? (s.dashboardData.data?.gym?.gymName ?? '')
+        : '';
+  }
+
+  void _openRenewOrRejoinSheet(RenewalMember m, {required bool allowRejoin}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -73,19 +153,16 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
       builder: (_) {
         return MultiBlocProvider(
           providers: [
-            BlocProvider.value(
-              value: context.read<PlanCubit>()..getAllPlans(),
-            ),
-            BlocProvider(
-              create: (_) => RenewMemberCubit(),
-            ),
+            BlocProvider.value(value: context.read<PlanCubit>()..getAllPlans()),
+            BlocProvider(create: (_) => RenewMemberCubit()),
           ],
           child: SizedBox(
             height: MediaQuery.of(context).size.height * 0.88,
             child: RenewMemberPage(
-              memberId: memberId,
-              expiryDate: expiryDate,
+              memberId: m.id,
+              expiryDate: m.expiryDate?.toLocal(),
               allowRejoin: allowRejoin,
+              memberName: m.name,
             ),
           ),
         );
@@ -93,805 +170,464 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
     );
   }
 
-  void _openDeleteSheet(BuildContext context, String memberId) {
+  void _openDeleteSheet(String memberId) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) {
-        return BlocProvider(
-          create: (_) => DeleteMemberCubit(),
-          child: DeleteMemberPage(
-            memberId: memberId,
-          ),
-        );
-      },
+      builder: (_) => BlocProvider(
+        create: (_) => DeleteMemberCubit(),
+        child: DeleteMemberPage(memberId: memberId),
+      ),
     );
+  }
+
+  Future<void> _call(String phone) async {
+    final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (clean.isEmpty) return;
+    final uri = Uri(scheme: 'tel', path: clean);
+    try {
+      if (await canLaunchUrl(uri)) await launchUrl(uri);
+    } catch (e) {
+      debugPrint('Error making call: $e');
+    }
+  }
+
+  Future<void> _remind(RenewalMember m) async {
+    final digits = m.phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return;
+    final phone = digits.length == 10 ? '91$digits' : digits;
+    final text = Uri.encodeComponent(
+      renewalReminder(
+        name: m.name,
+        gymName: _gymName,
+        expiry: m.expiryDate,
+        now: DateTime.now(),
+      ),
+    );
+    final app = Uri.parse('whatsapp://send?phone=$phone&text=$text');
+    final web = Uri.parse('https://wa.me/$phone?text=$text');
+    try {
+      if (await canLaunchUrl(app)) {
+        await launchUrl(app, mode: LaunchMode.externalApplication);
+      } else {
+        await launchUrl(web, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      debugPrint('Error launching WhatsApp: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
-    final bool isTablet = size.width >= 700;
-
     return Scaffold(
-      backgroundColor: const Color(0xffF4F7FE),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        titleSpacing: Navigator.of(context).canPop() ? 0 : 18,
+        title: const Text(
+          'Renewals',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ),
+      body: BlocBuilder<ExpiredPlanCubit, ExpiredPlanState>(
+        builder: (context, state) {
+          final cubit = context.read<ExpiredPlanCubit>();
+          final soon = (cubit.expiringSoonPlan?.data ?? [])
+              .map(RenewalMember.from)
+              .toList();
+          final ended = (cubit.expiredPlan?.data ?? [])
+              .map(RenewalMember.from)
+              .toList();
+          final hasData =
+              cubit.expiringSoonPlan != null || cubit.expiredPlan != null;
+          final soonCount = cubit.expiringSoonPlan?.pagination?.totalMembers;
+          final endedCount = cubit.expiredPlan?.pagination?.totalMembers;
 
-      body: SafeArea(
-        child: BlocBuilder<ExpiredPlanCubit, ExpiredPlanState>(
-          builder: (context, state) {
-            final cubit = context.read<ExpiredPlanCubit>();
+          Widget body;
+          if (!hasData && state is ExpiredPlanError) {
+            body = _message(
+              icon: Icons.cloud_off_rounded,
+              title: 'Could not load renewals',
+              text: _clean(state.message),
+              action: () => cubit.fetchAll(),
+            );
+          } else if (!hasData) {
+            body = _loading();
+          } else {
+            body = _list(selectedTab == 0 ? soon : ended);
+          }
 
-            final expiringSoonMembers =
-                cubit.expiringSoonPlan?.data ?? [];
-
-            final expiredMembers =
-                cubit.expiredPlan?.data ?? [];
-
-            final currentList = selectedTab == 0
-                ? expiringSoonMembers
-                : expiredMembers;
-
-            final isLoading = state is ExpiredPlanLoading &&
-                currentList.isEmpty;
-
-            return Center(
-              child: Container(
-                constraints: BoxConstraints(maxWidth: isTablet ? 700 : 500),
-
-                margin: EdgeInsets.all(isTablet ? 24 : 14),
-
-                child: Column(
-                  children: [
-                    /// HEADER
-                    Container(
-                      width: double.infinity,
-
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isTablet ? 28 : 20,
-
-                        vertical: isTablet ? 24 : 18,
-                      ),
-
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xff6C63FF), Color(0xff8B5CF6)],
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SegmentedTabs(
+                          items: [
+                            SegmentItem(
+                              'Ending soon',
+                              hasData ? (soonCount ?? soon.length) : null,
+                            ),
+                            SegmentItem(
+                              'Expired',
+                              hasData ? (endedCount ?? ended.length) : null,
+                            ),
+                          ],
+                          selected: selectedTab,
+                          onChanged: (i) {
+                            if (_scrollController.hasClients)
+                              _scrollController.jumpTo(0);
+                            setState(() => selectedTab = i);
+                          },
                         ),
-
-                        borderRadius: BorderRadius.circular(28),
-
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.deepPurple.withValues(alpha: 0.18),
-
-                            blurRadius: 20,
-
-                            offset: const Offset(0, 10),
+                        const SizedBox(height: 10),
+                        Text(
+                          selectedTab == 0
+                              ? 'Plans ending in the next 7 days. Remind them before the last day.'
+                              : 'Plans that have ended. Renew to continue, or rejoin to start fresh from today.',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
                           ),
-                        ],
-                      ),
-
-                      child: Row(
-                        children: [
-                          /// BACK BUTTON
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              Navigator.pop(context);
-                            },
-                            child: Container(
-                              height: isTablet ? 52 : 46,
-                              width: isTablet ? 52 : 46,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Icon(
-                                Icons.arrow_back_ios_new_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(width: 14),
-
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        "Plan Expiry Alerts",
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: isTablet ? 26 : 20,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    const Icon(
-                                      Icons.warning_amber_rounded,
-                                      color: Colors.amberAccent,
-                                      size: 20,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  "Manage expiring & expired memberships",
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    fontSize: isTablet ? 14 : 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: () => cubit.fetchAll(),
+                      child: body,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
-                    const SizedBox(height: 20),
+  String _clean(String m) =>
+      m.startsWith('Exception:') ? m.substring(10).trim() : m;
 
-                    /// BODY
-                    Expanded(
-                      child: Container(
-                        padding: EdgeInsets.all(isTablet ? 24 : 18),
+  // ---------------------------------------------------------------- list
 
-                        decoration: BoxDecoration(
-                          color: Colors.white,
+  Widget _list(List<RenewalMember> members) {
+    if (members.isEmpty) {
+      return LayoutBuilder(
+        builder: (context, c) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(
+            height: c.maxHeight,
+            child: _message(
+              icon: selectedTab == 0
+                  ? Icons.event_available_outlined
+                  : Icons.verified_outlined,
+              title: selectedTab == 0
+                  ? 'No plans ending soon'
+                  : 'No expired plans',
+              text: selectedTab == 0
+                  ? 'Nobody\'s plan ends in the next 7 days.'
+                  : 'Every member has a running plan.',
+            ),
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+      itemCount: members.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, i) => _card(members[i]),
+    );
+  }
 
-                          borderRadius: BorderRadius.circular(28),
+  Widget _card(RenewalMember m) {
+    final expired = selectedTab == 1;
+    final status = renewalStatus(m.expiryDate, DateTime.now());
+    final color = expired ? _red : _amber;
+    final hasPhone = m.phone.isNotEmpty;
 
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-
-                              blurRadius: 12,
-
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border.withValues(alpha: .7)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 4, 10),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.primaryLight,
+                  child: Text(
+                    _initials(m.name.isEmpty ? 'Member' : m.name),
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.name.isEmpty ? 'Member' : m.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
                         ),
-
-                        child: Column(
-                          children: [
-                            /// TABS
-                            Container(
-                              height: isTablet ? 62 : 54,
-
-                              padding: const EdgeInsets.all(5),
-
-                              decoration: BoxDecoration(
-                                color: const Color(0xffF3F4F6),
-
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-
-                              child: Row(
-                                children: [
-                                  /// EXPIRING SOON
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          selectedTab = 0;
-                                        });
-                                      },
-
-                                      child: AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 250,
-                                        ),
-
-                                        decoration: BoxDecoration(
-                                          gradient: selectedTab == 0
-                                              ? const LinearGradient(
-                                                  colors: [
-                                                    Color(0xff6C63FF),
-                                                    Color(0xff8B5CF6),
-                                                  ],
-                                                )
-                                              : null,
-
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-
-                                        child: Center(
-                                          child: Text(
-                                            "Expiring Soon (${cubit.expiringSoonPlan?.pagination?.totalMembers ?? 0})",
-                                            style: TextStyle(
-                                              color: selectedTab == 0
-                                                  ? Colors.white
-                                                  : Colors.black87,
-
-                                              fontWeight: FontWeight.bold,
-
-                                              fontSize: isTablet ? 15 : 13,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  /// EXPIRED
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          selectedTab = 1;
-                                        });
-                                      },
-
-                                      child: AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 250,
-                                        ),
-
-                                        decoration: BoxDecoration(
-                                          gradient: selectedTab == 1
-                                              ? const LinearGradient(
-                                                  colors: [
-                                                    Color(0xffEF4444),
-                                                    Color(0xffDC2626),
-                                                  ],
-                                                )
-                                              : null,
-
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-
-                                        child: Center(
-                                          child: Text(
-                                            "Expired (${cubit.expiredPlan?.pagination?.totalMembers ?? 0})",
-                                            style: TextStyle(
-                                              color: selectedTab == 1
-                                                  ? Colors.white
-                                                  : Colors.black87,
-
-                                              fontWeight: FontWeight.bold,
-
-                                              fontSize: isTablet ? 15 : 13,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 20),
-
-                            Expanded(
-                              child: RefreshIndicator(
-                                color: selectedTab == 0
-                                    ? const Color(0xff6C63FF)
-                                    : const Color(0xffEF4444),
-                                onRefresh: () async {
-                                  await context.read<ExpiredPlanCubit>().fetchAll();
-                                },
-                                child: state is ExpiredPlanError
-                                    ? ListView(
-                                        physics: const AlwaysScrollableScrollPhysics(
-                                          parent: BouncingScrollPhysics(),
-                                        ),
-                                        children: [
-                                          SizedBox(
-                                            height: 300,
-                                            child: Center(
-                                              child: Text(
-                                                state.message,
-                                                textAlign: TextAlign.center,
-                                                style: const TextStyle(
-                                                  color: Colors.red,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : (!isLoading && currentList.isEmpty)
-                                        ? ListView(
-                                            physics: const AlwaysScrollableScrollPhysics(
-                                              parent: BouncingScrollPhysics(),
-                                            ),
-                                            children: [
-                                              SizedBox(
-                                                height: 300,
-                                                child: Center(
-                                                  child: Column(
-                                                    mainAxisAlignment: MainAxisAlignment.center,
-                                                    children: [
-                                                      Icon(
-                                                        Icons.people_outline,
-                                                        size: 48,
-                                                        color: Colors.grey.shade400,
-                                                      ),
-                                                      const SizedBox(height: 12),
-                                                      Text(
-                                                        selectedTab == 0
-                                                            ? "No Expiring Soon Members"
-                                                            : "No Expired Members",
-                                                        style: TextStyle(
-                                                          fontSize: 16,
-                                                          fontWeight: FontWeight.w600,
-                                                          color: Colors.grey.shade600,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(height: 6),
-                                                      Text(
-                                                        "Pull down to refresh",
-                                                        style: TextStyle(
-                                                          fontSize: 12,
-                                                          color: Colors.grey.shade400,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : ListView.builder(
-                                            controller: _scrollController,
-                                            physics: const AlwaysScrollableScrollPhysics(
-                                              parent: BouncingScrollPhysics(),
-                                            ),
-                                            itemCount: isLoading
-                                                ? 6
-                                                : currentList.length + 1,
-                                            itemBuilder: (context, index) {
-
-                                    /// SHIMMER
-                                    if (isLoading) {
-
-                                      return Shimmer.fromColors(
-                                        baseColor: Colors.grey.shade300,
-
-                                        highlightColor:
-                                        Colors.grey.shade100,
-
-                                        child: Container(
-                                          height: 90,
-
-                                          margin: const EdgeInsets.only(
-                                            bottom: 16,
-                                          ),
-
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-
-                                            borderRadius:
-                                            BorderRadius.circular(
-                                              22,
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    }
-
-                                    /// PAGINATION LOADER
-                                    if (index == currentList.length) {
-
-                                      final hasNextPage =
-                                      selectedTab == 0
-                                          ? cubit
-                                          .expiringSoonPlan
-                                          ?.pagination
-                                          ?.hasNextPage ??
-                                          false
-                                          : cubit
-                                          .expiredPlan
-                                          ?.pagination
-                                          ?.hasNextPage ??
-                                          false;
-
-                                      if (!hasNextPage) {
-                                        return const SizedBox.shrink();
-                                      }
-
-                                      return const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 18,
-                                        ),
-
-                                        child: Center(
-                                          child:
-                                          CircularProgressIndicator(),
-                                        ),
-                                      );
-                                    }
-
-                                    /// REAL DATA
-                                    String memberName = "";
-
-                                    DateTime? expiryDate;
-
-                                    String memberId = "";
-
-                                    if (selectedTab == 0) {
-
-                                      final member =
-                                      expiringSoonMembers[index];
-
-                                      memberName =
-                                          member.user?.name ?? "";
-
-                                      expiryDate =
-                                          member.expiryDate;
-
-                                      memberId =
-                                          member.id ?? "";
-
-                                    } else {
-
-                                      final member =
-                                      expiredMembers[index];
-
-                                      memberName =
-                                          member.user?.name ?? "";
-
-                                      expiryDate =
-                                          member.expiryDate;
-
-                                      memberId =
-                                          member.id ?? "";
-                                    }
-
-                                    int daysLeft = 0;
-                                    DateTime? localExpiry;
-
-                                    if (expiryDate != null) {
-                                      localExpiry = expiryDate.toLocal();
-                                      final now = DateTime.now();
-                                      final today = DateTime(now.year, now.month, now.day);
-                                      final expDay = DateTime(localExpiry.year, localExpiry.month, localExpiry.day);
-                                      daysLeft = expDay.difference(today).inDays;
-                                    }
-
-                                    return Container(
-                                      margin: const EdgeInsets.only(
-                                        bottom: 18,
-                                      ),
-
-                                      padding: const EdgeInsets.all(
-                                        16,
-                                      ),
-
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-
-                                        borderRadius:
-                                        BorderRadius.circular(24),
-
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black
-                                                .withValues(alpha: 0.04),
-
-                                            blurRadius: 12,
-
-                                            offset: const Offset(0, 6),
-                                          ),
-                                        ],
-
-                                        border: Border.all(
-                                          color: Colors.grey.shade200,
-                                        ),
-                                      ),
-
-                                      child: Column(
-                                        children: [
-
-                                          /// TOP INFO
-                                          Row(
-                                            children: [
-
-                                              /// AVATAR
-                                              Container(
-                                                height: 62,
-                                                width: 62,
-
-                                                decoration: BoxDecoration(
-                                                  gradient: LinearGradient(
-                                                    colors:
-                                                    selectedTab == 0
-                                                        ? [
-                                                      const Color(
-                                                        0xff8B5CF6,
-                                                      ),
-                                                      const Color(
-                                                        0xff6D28D9,
-                                                      ),
-                                                    ]
-                                                        : [
-                                                      const Color(
-                                                        0xffEF4444,
-                                                      ),
-                                                      const Color(
-                                                        0xffDC2626,
-                                                      ),
-                                                    ],
-                                                  ),
-
-                                                  borderRadius:
-                                                  BorderRadius.circular(
-                                                    20,
-                                                  ),
-                                                ),
-
-                                                child: const Icon(
-                                                  Icons.person,
-
-                                                  color: Colors.white,
-
-                                                  size: 28,
-                                                ),
-                                              ),
-
-                                              const SizedBox(width: 14),
-
-                                              /// DETAILS
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                  CrossAxisAlignment
-                                                      .start,
-
-                                                  children: [
-
-                                                    Text(
-                                                      memberName,
-
-                                                      style:
-                                                      const TextStyle(
-                                                        fontWeight:
-                                                        FontWeight
-                                                            .bold,
-
-                                                        fontSize: 17,
-                                                      ),
-                                                    ),
-
-                                                    const SizedBox(
-                                                      height: 6,
-                                                    ),
-
-                                                    Container(
-                                                      padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                        vertical: 6,
-                                                      ),
-
-                                                      decoration:
-                                                      BoxDecoration(
-                                                        color:
-                                                        selectedTab ==
-                                                            0
-                                                            ? Colors
-                                                            .orange
-                                                            .shade50
-                                                            : Colors
-                                                            .red
-                                                            .shade50,
-
-                                                        borderRadius:
-                                                        BorderRadius.circular(
-                                                          30,
-                                                        ),
-                                                      ),
-
-                                                      child: Text(
-                                                        selectedTab == 0
-                                                            ? (daysLeft < 0
-                                                                ? "Expired"
-                                                                : daysLeft == 0
-                                                                    ? "Expires Today"
-                                                                    : "Expires in $daysLeft day${daysLeft > 1 ? "s" : ""}")
-                                                            : "Membership Expired",
-
-                                                        style: TextStyle(
-                                                          color:
-                                                          selectedTab ==
-                                                              0
-                                                              ? Colors
-                                                              .orange
-                                                              : Colors.red,
-
-                                                          fontWeight:
-                                                          FontWeight
-                                                              .w700,
-
-                                                          fontSize: 12,
-                                                        ),
-                                                      ),
-                                                    ),
-
-                                                    const SizedBox(
-                                                      height: 8,
-                                                    ),
-
-                                                    Text(
-                                                      localExpiry != null
-                                                          ? DateFormat(
-                                                        "dd MMM yyyy",
-                                                      ).format(
-                                                        localExpiry,
-                                                      )
-                                                          : "",
-
-                                                      style: TextStyle(
-                                                        color:
-                                                        Colors
-                                                            .grey
-                                                            .shade600,
-
-                                                        fontWeight:
-                                                        FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-
-                                          const SizedBox(height: 18),
-
-                                          /// BUTTONS
-                                          Row(
-                                            children: [
-                                              /// RENEW / REJOIN
-                                              Expanded(
-                                                child: InkWell(
-                                                  borderRadius:
-                                                      BorderRadius.circular(16),
-                                                  onTap: () {
-                                                    _openRenewOrRejoinSheet(
-                                                      context,
-                                                      memberId,
-                                                      expiryDate: localExpiry ?? expiryDate?.toLocal(),
-                                                      allowRejoin:
-                                                          selectedTab == 1,
-                                                    );
-                                                  },
-                                                  child: Container(
-                                                    height: 52,
-                                                    decoration: BoxDecoration(
-                                                      gradient:
-                                                          const LinearGradient(
-                                                        colors: [
-                                                          Color(0xff6C63FF),
-                                                          Color(0xff8B5CF6),
-                                                        ],
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                        16,
-                                                      ),
-                                                    ),
-                                                    child: Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      children: [
-                                                        const Icon(
-                                                          Icons.refresh,
-                                                          color: Colors.white,
-                                                          size: 20,
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 8,
-                                                        ),
-                                                        Text(
-                                                          selectedTab == 1
-                                                              ? "Renew / Rejoin"
-                                                              : "Renew",
-                                                          style:
-                                                              const TextStyle(
-                                                            color:
-                                                                Colors.white,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            fontSize: 12,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-
-                                              /// DELETE
-                                              Expanded(
-                                                child: InkWell(
-                                                  borderRadius:
-                                                      BorderRadius.circular(16),
-                                                  onTap: () {
-                                                    _openDeleteSheet(
-                                                      context,
-                                                      memberId,
-                                                    );
-                                                  },
-                                                  child: Container(
-                                                    height: 52,
-                                                    decoration: BoxDecoration(
-                                                      color: const Color(
-                                                        0xffFEF2F2,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                        16,
-                                                      ),
-                                                      border: Border.all(
-                                                        color: Colors
-                                                            .red.shade200,
-                                                      ),
-                                                    ),
-                                                    child: Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      children: [
-                                                        Icon(
-                                                          Icons.delete_outline,
-                                                          color: Colors
-                                                              .red.shade700,
-                                                          size: 20,
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 6,
-                                                        ),
-                                                        const Text(
-                                                          "Delete",
-                                                          style: TextStyle(
-                                                            color: Colors.red,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            fontSize: 14,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          if (m.planName.isNotEmpty) m.planName,
+                          if (hasPhone) m.phone,
+                        ].join('  \u00B7  '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    color: AppColors.textSecondary,
+                    size: 20,
+                  ),
+                  onSelected: (v) {
+                    if (v == 'call') _call(m.phone);
+                    if (v == 'delete') _openDeleteSheet(m.id);
+                  },
+                  itemBuilder: (_) => [
+                    if (hasPhone)
+                      const PopupMenuItem(
+                        value: 'call',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.call_outlined),
+                          title: Text('Call'),
+                        ),
+                      ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          Icons.delete_outline_rounded,
+                          color: _red,
+                        ),
+                        title: Text(
+                          'Delete member',
+                          style: TextStyle(color: _red),
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            );
-          },
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.divider),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            child: Row(
+              children: [
+                Container(
+                  height: 8,
+                  width: 8,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    status,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+                ),
+                if (hasPhone)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: () => _remind(m),
+                      icon: const FaIcon(
+                        FontAwesomeIcons.whatsapp,
+                        size: 15,
+                        color: _whatsapp,
+                      ),
+                      label: const Text(
+                        'Remind',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        side: const BorderSide(color: AppColors.border),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                FilledButton(
+                  onPressed: () =>
+                      _openRenewOrRejoinSheet(m, allowRejoin: expired),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Renew',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- states
+
+  Widget _loading() {
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+      itemCount: 6,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, _) => Shimmer.fromColors(
+        baseColor: const Color(0xFFE9EAF0),
+        highlightColor: const Color(0xFFF6F7FA),
+        child: Container(
+          height: 112,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
     );
   }
+
+  Widget _message({
+    required IconData icon,
+    required String title,
+    required String text,
+    VoidCallback? action,
+  }) {
+    final content = Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 0, 32, 60),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 64,
+              width: 64,
+              decoration: const BoxDecoration(
+                color: AppColors.primaryLight,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: AppColors.primary, size: 30),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton(onPressed: action, child: const Text('Retry')),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (action == null) return content;
+    return LayoutBuilder(
+      builder: (context, c) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(height: c.maxHeight, child: content),
+      ),
+    );
+  }
+}
+
+String _initials(String text) {
+  final parts = text
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return '?';
+  if (parts.length == 1) {
+    final s = parts.first;
+    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return (parts[0][0] + parts[1][0]).toUpperCase();
 }

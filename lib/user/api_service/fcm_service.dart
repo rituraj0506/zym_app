@@ -29,7 +29,6 @@ class FCMService {
       // 2. Retrieve FCM Token and sync with Backend database
       try {
         final token = await messaging.getToken();
-        print("FCM TOKEN RETRIEVED => $token");
         if (token != null && token.isNotEmpty) {
           await FcmApiServices.saveFcmToken(token);
         }

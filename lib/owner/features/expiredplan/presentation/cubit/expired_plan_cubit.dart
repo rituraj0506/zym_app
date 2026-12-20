@@ -320,7 +320,15 @@ class ExpiredPlanCubit
   }
 
 
+  /// On logout: forget the lists too. fetchAll() falls back to them when
+  /// the network fails, so a next owner on this phone must never get them.
   void clearMemberShip() {
+    expiredPlan = null;
+    expiringSoonPlan = null;
+    expiredPage = 1;
+    expiringSoonPage = 1;
+    isExpiredLoadingMore = false;
+    isExpiringLoadingMore = false;
     emit(ExpiredPlanInitial());
   }
 

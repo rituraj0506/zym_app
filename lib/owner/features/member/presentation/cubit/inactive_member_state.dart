@@ -37,10 +37,14 @@ class InActiveMemberLoaded
 
   final int inactiveAfterDays;
 
+  /// Count from the server's pagination; null if unknown.
+  final int? total;
+
   const InActiveMemberLoaded({
     required this.members,
     required this.hasMore,
     required this.inactiveAfterDays,
+    this.total,
   });
 }
 

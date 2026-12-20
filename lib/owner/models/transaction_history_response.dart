@@ -74,7 +74,7 @@ class TransactionData {
   final String? gym;
   final TransactionPlan? plan;
   final String? receiptNumber;
-  final int? amount;
+  final num? amount; // can have paise, e.g. 499.5
   final String? paymentMode;
   final String? transactionId;
   final String? paymentType;
@@ -124,7 +124,7 @@ class TransactionData {
       )
           : null,
       receiptNumber: json['receiptNumber'] as String?,
-      amount: json['amount'] as int?,
+      amount: json['amount'] as num?,
       paymentMode: json['paymentMode'] as String?,
       transactionId: json['transactionId'] as String?,
       paymentType: json['paymentType'] as String?,

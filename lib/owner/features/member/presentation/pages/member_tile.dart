@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
-
 import '../../../../../theme/app_colors.dart';
+import '../../../../../utils/photo_config.dart';
 
+/// One member in the owner's Members list: a compact row with the plan and
+/// when it ends, quick Call / WhatsApp, and a menu (profile, edit, receipt).
 class MemberTile extends StatelessWidget {
   final String name;
   final String mobNo;
@@ -19,6 +21,10 @@ class MemberTile extends StatelessWidget {
   final VoidCallback? onDownloadPdf;
   final VoidCallback? onTap;
   final VoidCallback? onViewProfile;
+
+  /// When set (Not visiting tab), the second line shows the last visit.
+  final DateTime? lastVisit;
+  final bool showLastVisit;
 
   const MemberTile({
     super.key,
@@ -34,182 +40,135 @@ class MemberTile extends StatelessWidget {
     this.onDownloadPdf,
     this.onTap,
     this.onViewProfile,
+    this.lastVisit,
+    this.showLastVisit = false,
   });
+
+  static const green = Color(0xFF16A34A);
+  static const amber = Color(0xFFD97706);
+  static const red = Color(0xFFDC2626);
+  static const whatsapp = Color(0xFF25D366);
 
   @override
   Widget build(BuildContext context) {
-    final style = _getStatusStyle(status);
-    final bool hasImage = image.trim().isNotEmpty;
+    final now = DateTime.now();
+    final info = showLastVisit
+        ? visitInfo(lastVisit, now)
+        : statusInfo(expiryDate, status, now);
 
     return RepaintBoundary(
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           child: Container(
-            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: Colors.grey.shade200,
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border.withValues(alpha: .7)),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                /// TOP ROW: AVATAR + NAME/PHONE + STATUS BADGE + 3-DOT MENU
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _buildAvatar(hasImage, style),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name.isNotEmpty ? name : "Unknown Member",
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: isTablet ? 17 : 15.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black87,
-                              letterSpacing: -0.2,
+                // Who, and which plan.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 4, 10),
+                  child: Row(
+                    children: [
+                      _avatar(),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name.isNotEmpty ? name : 'Member',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: isTablet ? 16 : 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.phone_outlined,
-                                size: 13,
-                                color: Colors.grey.shade500,
+                            const SizedBox(height: 2),
+                            Text(
+                              _planLabel(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
                               ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  mobNo.isNotEmpty ? mobNo : "No Phone",
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: isTablet ? 13 : 12,
-                                    color: Colors.grey.shade600,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildStatusBadge(style),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      splashRadius: 20,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _showOptions(context),
-                      icon: Icon(
-                        Icons.more_vert_rounded,
-                        size: 20,
-                        color: Colors.grey.shade600,
+                      IconButton(
+                        tooltip: 'More',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _showOptions(context),
+                        icon: const Icon(
+                          Icons.more_vert_rounded,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-
-                const SizedBox(height: 12),
-
-                /// MIDDLE STRIP: PLAN NAME + EXPIRY BADGE
-                _buildPlanAndExpiryStrip(),
-
-                const SizedBox(height: 12),
-
-                /// BOTTOM ACTIONS: CALL & WHATSAPP
-                Row(
-                  children: [
-                    /// CALL
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: _callMember,
-                        child: Container(
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.2),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.call_rounded,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                "Call Member",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: isTablet ? 14 : 12.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(width: 10),
-
-                    /// WHATSAPP
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: _openWhatsapp,
-                      child: Container(
-                        height: 42,
-                        width: 44,
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppColors.divider,
+                ),
+                // Where the membership stands, and quick contact.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                  child: Row(
+                    children: [
+                      Container(
+                        height: 8,
+                        width: 8,
                         decoration: BoxDecoration(
-                          color: const Color(0x1A25D366),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFF25D366).withValues(alpha: 0.3),
-                            width: 1,
-                          ),
+                          color: info.dot,
+                          shape: BoxShape.circle,
                         ),
-                        child: const Center(
-                          child: FaIcon(
-                            FontAwesomeIcons.whatsapp,
-                            color: Color(0xFF25D366),
-                            size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          info.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: info.text,
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                      _contactButton(
+                        tooltip: 'Call',
+                        onTap: mobNo.isEmpty ? null : _callMember,
+                        child: const Icon(
+                          Icons.call_outlined,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _contactButton(
+                        tooltip: 'WhatsApp',
+                        onTap: mobNo.isEmpty ? null : _openWhatsapp,
+                        child: const FaIcon(
+                          FontAwesomeIcons.whatsapp,
+                          size: 18,
+                          color: whatsapp,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -219,387 +178,164 @@ class MemberTile extends StatelessWidget {
     );
   }
 
-  /// MIDDLE STRIP (PLAN & EXPIRY)
-  Widget _buildPlanAndExpiryStrip() {
-    final hasPlan = planName != null && planName!.trim().isNotEmpty;
-    final String displayPlanName;
-    if (hasPlan) {
-      if (planMonths != null &&
-          planMonths! > 0 &&
-          !planName!.toLowerCase().contains('month') &&
-          !planName!.toLowerCase().contains('mo')) {
-        displayPlanName = "$planName (${planMonths}M)";
-      } else {
-        displayPlanName = planName!;
-      }
-    } else {
-      displayPlanName = "No Active Plan";
+  String _planLabel() {
+    final p = planName?.trim() ?? '';
+    if (p.isEmpty) return 'No plan';
+    final lower = p.toLowerCase();
+    final hasLength =
+        lower.contains('month') ||
+        lower.contains('year') ||
+        lower.contains('annual') ||
+        lower.contains('quarter');
+    if (planMonths != null && planMonths! > 0 && !hasLength) {
+      return '$p \u00B7 $planMonths ${planMonths == 1 ? 'month' : 'months'}';
     }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.grey.shade200,
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.card_membership_rounded,
-            size: 15,
-            color: hasPlan ? AppColors.primary : Colors.grey.shade400,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              displayPlanName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: hasPlan ? Colors.black87 : Colors.grey.shade500,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          _buildExpiryBadge(),
-        ],
-      ),
-    );
+    return p;
   }
 
-  /// EXPIRY COUNTDOWN BADGE
-  Widget _buildExpiryBadge() {
-    if (expiryDate == null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          "No Expiry",
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.grey.shade500,
-          ),
-        ),
-      );
-    }
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expLocal = expiryDate!.toLocal();
-    final exp = DateTime(expLocal.year, expLocal.month, expLocal.day);
-    final diff = exp.difference(today).inDays;
-
-    final Color bgColor;
-    final Color textColor;
-    final IconData icon;
-    final String label;
-
-    if (diff < 0) {
-      bgColor = const Color(0xFFFEE2E2);
-      textColor = const Color(0xFFDC2626);
-      icon = Icons.cancel_outlined;
-      label = diff == -1 ? "Expired y'day" : "Expired ${diff.abs()}d ago";
-    } else if (diff == 0) {
-      bgColor = const Color(0xFFFEF3C7);
-      textColor = const Color(0xFFD97706);
-      icon = Icons.alarm_rounded;
-      label = "Expires Today";
-    } else if (diff <= 5) {
-      bgColor = const Color(0xFFFEF3C7);
-      textColor = const Color(0xFFD97706);
-      icon = Icons.access_time_rounded;
-      label = "Exp: ${DateFormat('dd MMM').format(expLocal)} (${diff}d left)";
-    } else {
-      bgColor = const Color(0xFFECFDF5);
-      textColor = const Color(0xFF059669);
-      icon = Icons.event_available_rounded;
-      label = "Exp: ${DateFormat('dd MMM yyyy').format(expLocal)}";
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 11,
-            color: textColor,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: textColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// INITIALS GENERATOR
-  String _getInitials(String str) {
-    final parts = str.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
-    if (parts.isEmpty) return "";
-    if (parts.length == 1) {
-      final s = parts[0];
-      return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-    }
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-
-  /// AVATAR WITH INITIALS FALLBACK AND STATUS DOT
-  Widget _buildAvatar(bool hasImage, _StatusStyle style) {
-    final double radius = isTablet ? 26 : 23;
-    final initials = _getInitials(name);
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(2),
+  Widget _contactButton({
+    required String tooltip,
+    required VoidCallback? onTap,
+    required Widget child,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          height: 34,
+          width: 34,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.2),
-              width: 1.5,
-            ),
+            border: Border.all(color: AppColors.border),
           ),
-          child: CircleAvatar(
-            radius: radius,
-            backgroundColor: AppColors.primary.withValues(alpha: 0.08),
-            backgroundImage: hasImage ? CachedNetworkImageProvider(image) : null,
-            child: !hasImage
-                ? (initials.isNotEmpty
-                    ? Text(
-                        initials,
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: isTablet ? 15 : 13.5,
-                        ),
-                      )
-                    : Icon(
-                        Icons.person_rounded,
-                        size: isTablet ? 24 : 20,
-                        color: Colors.grey.shade400,
-                      ))
-                : null,
+          child: Center(
+            child: Opacity(opacity: onTap == null ? .35 : 1, child: child),
           ),
         ),
-        Positioned(
-          right: 0,
-          bottom: 0,
-          child: Container(
-            height: 11,
-            width: 11,
-            decoration: BoxDecoration(
-              color: style.color,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white,
-                width: 2,
+      ),
+    );
+  }
+
+  Widget _avatar() {
+    final hasImage = showPhoto(image); // PHOTO: off for now, see photo_config.dart
+    final radius = isTablet ? 24.0 : 22.0;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppColors.primaryLight,
+      backgroundImage: hasImage
+          ? CachedNetworkImageProvider(
+              image.replaceAll('127.0.0.1', '10.0.2.2'),
+            )
+          : null,
+      onBackgroundImageError: hasImage ? (_, _) {} : null,
+      child: hasImage
+          ? null
+          : Text(
+              initialsOf(name),
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
               ),
             ),
-          ),
-        ),
-      ],
     );
   }
 
-  /// STATUS PILL BADGE
-  Widget _buildStatusBadge(_StatusStyle style) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 3.5,
-      ),
-      decoration: BoxDecoration(
-        color: style.bgColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            style.icon,
-            size: 11,
-            color: style.color,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            style.label,
-            style: TextStyle(
-              color: style.color,
-              fontWeight: FontWeight.w700,
-              fontSize: 10,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // ---------------------------------------------------------------- actions
 
-  /// CALL ACTION
   Future<void> _callMember() async {
-    final String cleanPhone = mobNo.replaceAll(RegExp(r'[^0-9+]'), '');
+    final cleanPhone = mobNo.replaceAll(RegExp(r'[^0-9+]'), '');
     if (cleanPhone.isEmpty) return;
-    final Uri phoneUri = Uri(scheme: 'tel', path: cleanPhone);
-
+    final phoneUri = Uri(scheme: 'tel', path: cleanPhone);
     try {
       if (await canLaunchUrl(phoneUri)) {
         await launchUrl(phoneUri);
       }
     } catch (e) {
-      debugPrint("Error making call: $e");
+      debugPrint('Error making call: $e');
     }
   }
 
-  /// WHATSAPP ACTION
   Future<void> _openWhatsapp() async {
-    final String digits = mobNo.replaceAll(RegExp(r'[^0-9]'), '');
+    final digits = mobNo.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.isEmpty) return;
-    final String phone = digits.length == 10 ? '91$digits' : digits;
-
-    final Uri whatsappUri = Uri.parse("whatsapp://send?phone=$phone");
-    final Uri fallbackUri = Uri.parse("https://wa.me/$phone");
-
+    final phone = digits.length == 10 ? '91$digits' : digits;
+    final whatsappUri = Uri.parse('whatsapp://send?phone=$phone');
+    final fallbackUri = Uri.parse('https://wa.me/$phone');
     try {
       if (await canLaunchUrl(whatsappUri)) {
-        await launchUrl(
-          whatsappUri,
-          mode: LaunchMode.externalApplication,
-        );
+        await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
       } else {
-        await launchUrl(
-          fallbackUri,
-          mode: LaunchMode.externalApplication,
-        );
+        await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
       }
     } catch (e) {
-      debugPrint("Error launching WhatsApp: $e");
+      debugPrint('Error launching WhatsApp: $e');
     }
   }
 
-  /// BOTTOM SHEET OPTIONS
   void _showOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(24),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) {
+      builder: (sheet) {
+        Widget option(IconData icon, String label, VoidCallback? action) {
+          return ListTile(
+            leading: Icon(icon, color: AppColors.textPrimary),
+            title: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+            ),
+            onTap: () {
+              Navigator.pop(sheet);
+              action?.call();
+            },
+          );
+        }
+
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.only(top: 10, bottom: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  height: 4,
-                  width: 40,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
+                Center(
+                  child: Container(
+                    height: 4,
+                    width: 36,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.person_outline_rounded,
-                      color: AppColors.primary,
-                      size: 20,
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  title: const Text(
-                    "View Profile",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onViewProfile?.call();
-                  },
                 ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.edit_rounded,
-                      color: Colors.blue,
-                      size: 20,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                  child: Text(
+                    name.isNotEmpty ? name : 'Member',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  title: const Text(
-                    "Edit Member",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onEdit?.call();
-                  },
                 ),
+                option(
+                  Icons.person_outline_rounded,
+                  'View profile',
+                  onViewProfile,
+                ),
+                option(Icons.edit_outlined, 'Edit member', onEdit),
                 if (onDownloadPdf != null)
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF25D366).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.receipt_long_rounded,
-                        color: Color(0xFF25D366),
-                        size: 20,
-                      ),
-                    ),
-                    title: const Text(
-                      "Receipt PDF (Share / View)",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      onDownloadPdf?.call();
-                    },
+                  option(
+                    Icons.receipt_long_outlined,
+                    'Share receipt',
+                    onDownloadPdf,
                   ),
               ],
             ),
@@ -608,57 +344,116 @@ class MemberTile extends StatelessWidget {
       },
     );
   }
-
-  /// STATUS STYLE CONFIG
-  _StatusStyle _getStatusStyle(String value) {
-    final status = value.trim().toLowerCase();
-
-    switch (status) {
-      case "active":
-        return _StatusStyle(
-          label: "ACTIVE",
-          color: const Color(0xFF16A34A),
-          bgColor: const Color(0xFFDCFCE7),
-          icon: Icons.check_circle_rounded,
-        );
-
-      case "expired":
-        return _StatusStyle(
-          label: "EXPIRED",
-          color: const Color(0xFFEA580C),
-          bgColor: const Color(0xFFFFEDD5),
-          icon: Icons.access_time_filled_rounded,
-        );
-
-      case "inactive":
-        return _StatusStyle(
-          label: "INACTIVE",
-          color: const Color(0xFFDC2626),
-          bgColor: const Color(0xFFFEE2E2),
-          icon: Icons.cancel_rounded,
-        );
-
-      default:
-        return _StatusStyle(
-          label: value.isNotEmpty ? value.toUpperCase() : "UNKNOWN",
-          color: Colors.grey.shade600,
-          bgColor: Colors.grey.shade100,
-          icon: Icons.info_rounded,
-        );
-    }
-  }
 }
 
-class _StatusStyle {
+/// A plain sentence about the membership, with a dot colour.
+class StatusInfo {
   final String label;
-  final Color color;
-  final Color bgColor;
-  final IconData icon;
+  final Color dot;
+  final Color text;
+  final bool ended;
+  const StatusInfo(this.label, this.dot, this.text, {this.ended = false});
+}
 
-  _StatusStyle({
-    required this.label,
-    required this.color,
-    required this.bgColor,
-    required this.icon,
-  });
+/// "29 Oct" this year, "3 Feb 2027" in another year.
+String shortDate(DateTime d, DateTime now) => d.year == now.year
+    ? DateFormat('d MMM').format(d)
+    : DateFormat('d MMM yyyy').format(d);
+
+StatusInfo statusInfo(DateTime? expiry, String status, DateTime now) {
+  if (expiry == null) {
+    return const StatusInfo(
+      'No end date',
+      AppColors.hint,
+      AppColors.textSecondary,
+    );
+  }
+  final local = expiry.toLocal();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(local.year, local.month, local.day);
+  final diff = day.difference(today).inDays;
+
+  if (diff < 0) {
+    return StatusInfo(
+      diff == -1 ? 'Expired yesterday' : 'Expired on ${shortDate(local, now)}',
+      MemberTile.red,
+      MemberTile.red,
+      ended: true,
+    );
+  }
+  if (status.trim().toLowerCase() == 'inactive') {
+    return const StatusInfo(
+      'Inactive',
+      AppColors.hint,
+      AppColors.textSecondary,
+    );
+  }
+  if (diff == 0) {
+    return const StatusInfo('Ends today', MemberTile.amber, MemberTile.amber);
+  }
+  if (diff == 1) {
+    return const StatusInfo(
+      'Ends tomorrow',
+      MemberTile.amber,
+      MemberTile.amber,
+    );
+  }
+  if (diff <= 7) {
+    return StatusInfo('Ends in $diff days', MemberTile.amber, MemberTile.amber);
+  }
+  return StatusInfo(
+    'Active till ${shortDate(local, now)}',
+    MemberTile.green,
+    AppColors.textPrimary,
+  );
+}
+
+/// Not visiting tab: when the member last came in.
+StatusInfo visitInfo(DateTime? lastVisit, DateTime now) {
+  if (lastVisit == null) {
+    return const StatusInfo(
+      'Never checked in',
+      MemberTile.amber,
+      AppColors.textPrimary,
+    );
+  }
+  final local = lastVisit.toLocal();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(local.year, local.month, local.day);
+  final diff = today.difference(day).inDays;
+  if (diff <= 0) {
+    return const StatusInfo(
+      'Checked in today',
+      MemberTile.green,
+      AppColors.textPrimary,
+    );
+  }
+  if (diff == 1) {
+    return const StatusInfo(
+      'Last check-in yesterday',
+      MemberTile.amber,
+      AppColors.textPrimary,
+    );
+  }
+  return StatusInfo(
+    diff <= 30
+        ? 'Last check-in $diff days ago'
+        : 'Last check-in on ${shortDate(local, now)}',
+    MemberTile.amber,
+    AppColors.textPrimary,
+  );
+}
+
+String initialsOf(String text) {
+  final parts = text
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return '?';
+  if (parts.length == 1) {
+    final s = parts.first;
+    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return (parts[0][0] + parts[1][0]).toUpperCase();
 }

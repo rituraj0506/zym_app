@@ -9,7 +9,6 @@ class FcmApiServices {
     try {
 
       print("SAVE TOKEN API CALLED");
-      print("FCM TOKEN => $fcmToken");
 
       final response =
       await DioClient.dio.put(

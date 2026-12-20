@@ -1,6 +1,6 @@
 class TodayCollectionResponse {
   final bool? success;
-  final int? totalCollection;
+  final num? totalCollection;
 
   TodayCollectionResponse({
     this.success,
@@ -12,7 +12,7 @@ class TodayCollectionResponse {
       ) {
     return TodayCollectionResponse(
       success: json['success'] as bool?,
-      totalCollection: json['totalCollection'] as int?,
+      totalCollection: json['totalCollection'] as num?,
     );
   }
 

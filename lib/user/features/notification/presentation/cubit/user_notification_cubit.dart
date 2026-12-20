@@ -12,6 +12,12 @@ class UserNotificationCubit extends Cubit<UserNotificationState> {
 
   int get unreadCount => _notifications.where((n) => !n.isRead).length;
 
+  /// FORGET THE SIGNED-OUT MEMBER'S NOTIFICATIONS (logout)
+  void reset() {
+    _notifications = [];
+    emit(UserNotificationInitial());
+  }
+
   /// FETCH NOTIFICATIONS
   Future<void> fetchNotifications({bool isRefresh = false}) async {
     if (!isRefresh && _notifications.isEmpty) {

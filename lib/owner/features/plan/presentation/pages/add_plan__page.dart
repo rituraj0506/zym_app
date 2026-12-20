@@ -1,1196 +1,522 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zymmanagement/owner/features/plan/presentation/pages/plan_details_page.dart';
+import 'package:intl/intl.dart';
+
 import 'package:zymmanagement/theme/app_colors.dart';
 
 import '../../../../models/gym_plan_response.dart';
 import '../cubit/plan_cubit.dart';
 import '../cubit/plan_state.dart';
-import 'package:flutter/services.dart';
 
+final _rupees = NumberFormat.currency(
+  locale: 'en_IN',
+  symbol: '\u20B9',
+  decimalDigits: 0,
+);
+
+/// Create a plan, or edit one (opened with [plan]). After saving it goes
+/// back; the page that opened it reloads the plans.
 class AddPlanPage extends StatefulWidget {
-
   final GymPlan? plan;
 
-  const AddPlanPage({
-    super.key,
-    this.plan,
-  });
+  const AddPlanPage({super.key, this.plan});
 
   @override
-  State<AddPlanPage> createState() =>
-      _AddPlanPageState();
+  State<AddPlanPage> createState() => _AddPlanPageState();
 }
 
-class _AddPlanPageState
-    extends State<AddPlanPage> {
+class _AddPlanPageState extends State<AddPlanPage> {
+  bool get isEdit => widget.plan != null;
 
-  bool get isEdit =>
-      widget.plan != null;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final planNameController = TextEditingController();
+  final priceController = TextEditingController();
+  final descriptionController = TextEditingController();
+  int months = 1;
+  bool _saving = false;
 
-  final GlobalKey<FormState> _formKey =
-  GlobalKey<FormState>();
-
-  final TextEditingController
-  planNameController =
-  TextEditingController();
-
-  final TextEditingController
-  durationController =
-  TextEditingController();
-
-  final TextEditingController
-  priceController =
-  TextEditingController();
-
-  final TextEditingController
-  descriptionController =
-  TextEditingController();
+  static const _quickMonths = [1, 3, 6, 12];
 
   @override
   void initState() {
     super.initState();
-
     if (isEdit) {
-
-      planNameController.text =
-          widget.plan?.planName ?? "";
-
-      durationController.text =
-          widget.plan?.durationInMonths
-              .toString() ??
-              "";
-
-      priceController.text =
-          widget.plan?.price
-              .toString() ??
-              "";
-
-      descriptionController.text =
-          widget.plan?.description ?? "";
+      planNameController.text = widget.plan?.planName ?? '';
+      months = (widget.plan?.durationInMonths ?? 1).clamp(1, 12);
+      priceController.text = widget.plan?.price?.toString() ?? '';
+      descriptionController.text = widget.plan?.description ?? '';
     }
-  }
-
-  Future<void> submitPlan() async {
-    FocusScope.of(context).unfocus();
-
-    if (!_formKey.currentState!.validate()) {
-      return;
+    for (final c in [planNameController, priceController]) {
+      c.addListener(() => setState(() {}));
     }
-
-    final String planName = planNameController.text.trim();
-    final String duration = durationController.text.trim();
-    final String price = priceController.text.trim();
-    final String description = descriptionController.text.trim();
-
-    // Confirmation Popup to verify Month, Price, and Plan Name
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogCtx) => _buildConfirmPlanDialog(
-        dialogCtx: dialogCtx,
-        planName: planName,
-        duration: duration,
-        price: price,
-        description: description,
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    if (isEdit) {
-      context.read<PlanCubit>().updatePlan(
-        id: widget.plan?.id ?? "",
-        planName: planName,
-        durationInMonths: int.parse(duration),
-        price: int.parse(price),
-        description: description,
-      );
-    } else {
-      context.read<PlanCubit>().createPlan(
-        planName: planName,
-        durationInMonths: int.parse(duration),
-        price: int.parse(price),
-        description: description,
-      );
-    }
-  }
-
-  Widget _buildConfirmPlanDialog({
-    required BuildContext dialogCtx,
-    required String planName,
-    required String duration,
-    required String price,
-    required String description,
-  }) {
-    final width = MediaQuery.of(dialogCtx).size.width;
-    final bool isTablet = width >= 700;
-
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-      ),
-      elevation: 0,
-      backgroundColor: Colors.white,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isTablet ? 60 : 20,
-        vertical: 24,
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 450),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top Icon + Header
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.assignment_turned_in_rounded,
-                    size: 34,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Center(
-                child: Text(
-                  isEdit ? "Confirm Plan Update" : "Confirm Plan Details",
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Center(
-                child: Text(
-                  "Please verify the plan details before proceeding.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Summary Card
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  children: [
-                    // Plan Name
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          "Plan Name",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            planName,
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black87,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFE2E8F0),
-                      ),
-                    ),
-
-                    // Duration
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "Duration",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            "$duration Month${duration == '1' ? '' : 's'}",
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFE2E8F0),
-                      ),
-                    ),
-
-                    // Price
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "Price",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        Text(
-                          "₹$price",
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF16A34A),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // Description (if present)
-                    if (description.isNotEmpty) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 10),
-                        child: Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            "Description",
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              description,
-                              textAlign: TextAlign.end,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: Colors.grey.shade700,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-
-              // Action Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => Navigator.pop(dialogCtx, false),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        alignment: Alignment.center,
-                        child: const Text(
-                          "Edit Details",
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => Navigator.pop(dialogCtx, true),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          isEdit ? "Confirm Update" : "Confirm & Save",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   @override
   void dispose() {
-
     planNameController.dispose();
-
-    durationController.dispose();
-
     priceController.dispose();
-
     descriptionController.dispose();
-
     super.dispose();
   }
 
-  InputDecoration inputDecoration({
-    required String hint,
-    required IconData icon,
-  }) {
+  int? get _price => int.tryParse(priceController.text.trim());
 
-    return InputDecoration(
+  /// Suggest a name from the length while the owner has not typed one.
+  String get _suggestedName => switch (months) {
+    1 => '1 Month',
+    3 => 'Quarterly',
+    6 => 'Half Yearly',
+    12 => 'Annual',
+    _ => '$months Months',
+  };
 
-      hintText: hint,
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    if (planNameController.text.trim().isEmpty) {
+      planNameController.text = _suggestedName;
+    }
+    if (!_formKey.currentState!.validate()) return;
 
-      prefixIcon: Icon(
-        icon,
-        color: AppColors.primary,
-      ),
+    final name = planNameController.text.trim();
+    final price = _price!;
+    final description = descriptionController.text.trim();
 
-      filled: true,
-
-      fillColor: Colors.white,
-
-      contentPadding:
-      const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 18,
-      ),
-
-      border: OutlineInputBorder(
-        borderRadius:
-        BorderRadius.circular(18),
-
-        borderSide:
-        BorderSide.none,
-      ),
-
-      enabledBorder:
-      OutlineInputBorder(
-
-        borderRadius:
-        BorderRadius.circular(18),
-
-        borderSide:
-        BorderSide(
-          color:
-          AppColors.border,
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          isEdit ? 'Save changes to this plan?' : 'Create this plan?',
         ),
-      ),
-
-      focusedBorder:
-      OutlineInputBorder(
-
-        borderRadius:
-        BorderRadius.circular(18),
-
-        borderSide:
-        const BorderSide(
-          color:
-          AppColors.primary,
-          width: 1.4,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              name,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${_rupees.format(price)} for ${months == 1 ? '1 month' : '$months months'}',
+              style: const TextStyle(fontSize: 15),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Please check the price and the length: members pay this amount when you add or renew them.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+          ],
         ),
-      ),
-
-      errorBorder:
-      OutlineInputBorder(
-
-        borderRadius:
-        BorderRadius.circular(18),
-
-        borderSide:
-        const BorderSide(
-          color: Colors.red,
-        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Go back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+            child: Text(isEdit ? 'Save' : 'Create'),
+          ),
+        ],
       ),
     );
+    if (ok != true || !mounted) return;
+
+    setState(() => _saving = true);
+    final cubit = context.read<PlanCubit>();
+    if (isEdit) {
+      cubit.updatePlan(
+        id: widget.plan?.id ?? '',
+        planName: name,
+        durationInMonths: months,
+        price: price,
+        description: description,
+      );
+    } else {
+      cubit.createPlan(
+        planName: name,
+        durationInMonths: months,
+        price: price,
+        description: description,
+      );
+    }
   }
+
+  String _clean(String m) =>
+      m.startsWith('Exception:') ? m.substring(10).trim() : m;
 
   @override
   Widget build(BuildContext context) {
-
-    final width =
-        MediaQuery.of(context)
-            .size
-            .width;
-
-    final bool isTablet =
-        width >= 700;
-
-    return BlocConsumer<
-        PlanCubit,
-        PlanState>(
-
-      listener: (
-          context,
-          state,
-          ) {
-
-        /// CREATE SUCCESS
-        if (state
-        is PlanCreateSuccess) {
-
+    return BlocListener<PlanCubit, PlanState>(
+      listener: (context, state) {
+        if (!_saving) return;
+        if (state is PlanCreateSuccess || state is PlanUpdateSuccess) {
+          _saving = false;
+          final msg = state is PlanCreateSuccess
+              ? state.message
+              : (state as PlanUpdateSuccess).message;
           ScaffoldMessenger.of(
-              context)
-              .showSnackBar(
-
-            SnackBar(
-              content:
-              Text(
-                state.message,
-              ),
-            ),
-          );
-
-          Navigator.pushReplacement(
             context,
-
-            MaterialPageRoute(
-              builder: (_) =>
-              const PlanDetailsPage(),
-            ),
-          );
+          ).showSnackBar(SnackBar(content: Text(msg)));
+          Navigator.pop(context, true);
         }
-
-        /// UPDATE SUCCESS
-        if (state
-        is PlanUpdateSuccess) {
-
+        if (state is PlanCreateError || state is PlanUpdateError) {
+          final msg = state is PlanCreateError
+              ? state.message
+              : (state as PlanUpdateError).message;
+          setState(() => _saving = false);
           ScaffoldMessenger.of(
-              context)
-              .showSnackBar(
-
-            SnackBar(
-              content:
-              Text(
-                state.message,
-              ),
-            ),
-          );
-
-          Navigator.pushReplacement(
             context,
-
-            MaterialPageRoute(
-              builder: (_) =>
-              const PlanDetailsPage(),
-            ),
-          );
-        }
-
-        /// CREATE ERROR
-        if (state
-        is PlanCreateError) {
-
-          ScaffoldMessenger.of(
-              context)
-              .showSnackBar(
-
-            SnackBar(
-              content:
-              Text(
-                state.message,
-              ),
-            ),
-          );
-        }
-
-        /// UPDATE ERROR
-        if (state
-        is PlanUpdateError) {
-
-          ScaffoldMessenger.of(
-              context)
-              .showSnackBar(
-
-            SnackBar(
-              content:
-              Text(
-                state.message,
-              ),
-            ),
-          );
+          ).showSnackBar(SnackBar(content: Text(_clean(msg))));
         }
       },
-
-      builder: (
-          context,
-          state,
-          ) {
-
-        final isLoading =
-
-            state
-            is PlanCreateLoading ||
-
-                state
-                is PlanUpdateLoading;
-
-        return Scaffold(
-
-          backgroundColor:
-          AppColors.background,
-
+      child: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Scaffold(
+          backgroundColor: AppColors.background,
           appBar: AppBar(
-
+            backgroundColor: AppColors.background,
+            surfaceTintColor: Colors.transparent,
             elevation: 0,
-
-            backgroundColor:
-            AppColors.background,
-
-            centerTitle: true,
-
+            titleSpacing: Navigator.of(context).canPop() ? 0 : 18,
             title: Text(
-
-              isEdit
-                  ? "Edit Plan"
-                  : "Add Plan",
-
-              style: TextStyle(
-                color:
-                AppColors
-                    .textPrimary,
-
-                fontWeight:
-                FontWeight.bold,
-
-                fontSize:
-                isTablet
-                    ? 24
-                    : 20,
+              isEdit ? 'Edit plan' : 'New plan',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
               ),
-            ),
-
-            iconTheme:
-            const IconThemeData(
-              color:
-              AppColors
-                  .textPrimary,
             ),
           ),
-
-          body: SafeArea(
-
-            child:
-            SingleChildScrollView(
-
-              padding:
-              EdgeInsets.symmetric(
-
-                horizontal:
-                isTablet
-                    ? 28
-                    : 18,
-
-                vertical:
-                isTablet
-                    ? 24
-                    : 18,
-              ),
-
-              child: Form(
-
-                key: _formKey,
-
-                child: Column(
-
-                  crossAxisAlignment:
-                  CrossAxisAlignment
-                      .start,
-
+          body: Form(
+            key: _formKey,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
                   children: [
-
-                    /// TOP CARD
-                    Container(
-
-                      width:
-                      double.infinity,
-
-                      padding:
-                      EdgeInsets.all(
-                        isTablet
-                            ? 28
-                            : 22,
+                    if (isEdit)
+                      _note(
+                        'If members are already on this plan, its price and length can\'t be '
+                        'changed (their records would no longer match). Create a new plan instead; '
+                        'you can still change the name and description.',
                       ),
-
-                      decoration:
-                      BoxDecoration(
-
-                        borderRadius:
-                        BorderRadius
-                            .circular(
-                          28,
-                        ),
-
-                        gradient:
-                        const LinearGradient(
-
-                          begin:
-                          Alignment
-                              .topLeft,
-
-                          end:
-                          Alignment
-                              .bottomRight,
-
-                          colors: [
-
-                            Color(
-                                0xFF8B5CF6),
-
-                            Color(
-                                0xFF6D28D9),
-                          ],
-                        ),
-
-                        boxShadow: [
-
-                          BoxShadow(
-
-                            color:
-                            AppColors
-                                .primary
-                                .withOpacity(
-                                .25),
-
-                            blurRadius:
-                            22,
-
-                            offset:
-                            const Offset(
-                                0,
-                                8),
-                          ),
-                        ],
-                      ),
-
-                      child: Column(
-
-                        crossAxisAlignment:
-                        CrossAxisAlignment
-                            .start,
-
+                    _card([
+                      _label('Length'),
+                      Row(
                         children: [
-
-                          Container(
-
-                            padding:
-                            const EdgeInsets
-                                .all(
-                              14,
+                          for (final m in _quickMonths) ...[
+                            if (m != _quickMonths.first)
+                              const SizedBox(width: 8),
+                            Expanded(
+                              child: ChoiceChip(
+                                label: SizedBox(
+                                  width: double.infinity,
+                                  child: Text(
+                                    m == 1 ? '1 mo' : '$m mo',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                                selected: months == m,
+                                showCheckmark: false,
+                                labelPadding: EdgeInsets.zero,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                onSelected: (_) => setState(() => months = m),
+                                selectedColor: AppColors.primaryLight,
+                                backgroundColor: Colors.white,
+                                labelStyle: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: months == m
+                                      ? AppColors.primary
+                                      : AppColors.textPrimary,
+                                ),
+                                side: BorderSide(
+                                  color: months == m
+                                      ? AppColors.primary
+                                      : AppColors.border,
+                                ),
+                              ),
                             ),
-
-                            decoration:
-                            BoxDecoration(
-
-                              color:
-                              Colors.white
-                                  .withOpacity(
-                                  .15),
-
-                              borderRadius:
-                              BorderRadius
-                                  .circular(
-                                  18),
-                            ),
-
-                            child:
-                            const Icon(
-
-                              Icons
-                                  .workspace_premium,
-
-                              color:
-                              Colors
-                                  .white,
-
-                              size:
-                              34,
-                            ),
-                          ),
-
-                          SizedBox(
-                            height:
-                            isTablet
-                                ? 20
-                                : 16,
-                          ),
-
-                          Text(
-
-                            isEdit
-                                ? "Update Gym Membership Plan"
-                                : "Create Gym Membership Plan",
-
-                            style:
-                            TextStyle(
-
-                              color:
-                              Colors
-                                  .white,
-
-                              fontWeight:
-                              FontWeight
-                                  .bold,
-
-                              fontSize:
-                              isTablet
-                                  ? 28
-                                  : 22,
-                            ),
-                          ),
-
-                          const SizedBox(
-                              height:
-                              8),
-
-                          Text(
-
-                            "Add flexible membership plans for your gym members.",
-
-                            style:
-                            TextStyle(
-
-                              color:
-                              Colors
-                                  .white
-                                  .withOpacity(
-                                  .9),
-
-                              fontSize:
-                              isTablet
-                                  ? 16
-                                  : 14,
-                            ),
-                          ),
+                          ],
                         ],
                       ),
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet
-                          ? 32
-                          : 26,
-                    ),
-
-                    /// PLAN NAME
-                    buildLabel(
-                        "Plan Name"),
-
-                    const SizedBox(
-                        height: 10),
-
-                    TextFormField(
-
-                      controller:
-                      planNameController,
-
-                      decoration:
-                      inputDecoration(
-
-                        hint:
-                        "Enter plan name",
-
-                        icon:
-                        Icons
-                            .card_membership,
-                      ),
-
-                      validator:
-                          (value) {
-
-                        if (value ==
-                            null ||
-                            value
-                                .trim()
-                                .isEmpty) {
-
-                          return "Please enter plan name";
-                        }
-
-                        return null;
-                      },
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet
-                          ? 24
-                          : 20,
-                    ),
-
-                    /// DURATION
-                    buildLabel(
-                        "Duration (Months)"),
-
-                    const SizedBox(
-                        height: 10),
-
-                    // TextFormField(
-                    //
-                    //   controller:
-                    //   durationController,
-                    //
-                    //   keyboardType:
-                    //   TextInputType
-                    //       .number,
-                    //
-                    //   decoration:
-                    //   inputDecoration(
-                    //
-                    //     hint:
-                    //     "Enter duration",
-                    //
-                    //     icon:
-                    //     Icons
-                    //         .calendar_month,
-                    //   ),
-                    //
-                    //   validator:
-                    //       (value) {
-                    //
-                    //     if (value ==
-                    //         null ||
-                    //         value
-                    //             .trim()
-                    //             .isEmpty) {
-                    //
-                    //       return "Please enter duration";
-                    //     }
-                    //
-                    //     return null;
-                    //   },
-                    // ),
-
-                    TextFormField(
-                      controller: durationController,
-                      keyboardType: TextInputType.number,
-
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        TextInputFormatter.withFunction(
-                              (oldValue, newValue) {
-                            if (newValue.text.isEmpty) {
-                              return newValue;
-                            }
-
-                            final value = int.tryParse(newValue.text);
-
-                            if (value != null && value <= 12) {
-                              return newValue;
-                            }
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  "Duration cannot be more than 12 months",
-                                ),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
-
-                            return oldValue;
-                          },
-                        ),
-                      ],
-
-                      decoration: inputDecoration(
-                        hint: "Enter duration",
-                        icon: Icons.calendar_month,
-                      ),
-
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return "Please enter duration";
-                        }
-                        return null;
-                      },
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet
-                          ? 24
-                          : 20,
-                    ),
-
-                    /// PRICE
-                    buildLabel("Price"),
-
-                    const SizedBox(
-                        height: 10),
-
-                    TextFormField(
-
-                      controller:
-                      priceController,
-
-                      keyboardType:
-                      TextInputType
-                          .number,
-
-                      decoration:
-                      inputDecoration(
-
-                        hint:
-                        "Enter price",
-
-                        icon:
-                        Icons
-                            .currency_rupee,
-                      ),
-
-                      validator:
-                          (value) {
-
-                        if (value ==
-                            null ||
-                            value
-                                .trim()
-                                .isEmpty) {
-
-                          return "Please enter price";
-                        }
-
-                        return null;
-                      },
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet
-                          ? 24
-                          : 20,
-                    ),
-
-                    /// DESCRIPTION
-                    buildLabel(
-                        "Description (Optional)"),
-
-                    const SizedBox(
-                        height: 10),
-
-                    TextFormField(
-
-                      controller:
-                      descriptionController,
-
-                      maxLines: 4,
-
-                      decoration:
-                      inputDecoration(
-
-                        hint:
-                        "Enter description",
-
-                        icon:
-                        Icons
-                            .description_outlined,
-                      ),
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet
-                          ? 40
-                          : 32,
-                    ),
-
-                    /// BUTTON
-                    SizedBox(
-
-                      width:
-                      double.infinity,
-
-                      height:
-                      isTablet
-                          ? 64
-                          : 58,
-
-                      child:
-                      ElevatedButton(
-
-                        onPressed:
-                        isLoading
-                            ? null
-                            : submitPlan,
-
-                        style:
-                        ElevatedButton
-                            .styleFrom(
-
-                          backgroundColor:
-                          AppColors
-                              .primary,
-
-                          elevation:
-                          0,
-
-                          shape:
-                          RoundedRectangleBorder(
-
-                            borderRadius:
-                            BorderRadius
-                                .circular(
-                              18,
-                            ),
-                          ),
-                        ),
-
-                        child:
-                        isLoading
-
-                            ? const SizedBox(
-
-                          height:
-                          24,
-
-                          width:
-                          24,
-
-                          child:
-                          CircularProgressIndicator(
-
-                            color:
-                            Colors
-                                .white,
-
-                            strokeWidth:
-                            2.5,
-                          ),
-                        )
-
-                            : Text(
-
-                          isEdit
-                              ? "Update Plan"
-                              : "Add Plan",
-
-                          style:
-                          TextStyle(
-
-                            fontSize:
-                            isTablet
-                                ? 18
-                                : 16,
-
-                            fontWeight:
-                            FontWeight
-                                .bold,
-
-                            color:
-                            Colors
-                                .white,
-                          ),
+                      const SizedBox(height: 12),
+                      _monthsStepper(),
+                      const SizedBox(height: 18),
+                      _label('Price'),
+                      TextFormField(
+                        controller: priceController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(7),
+                        ],
+                        style: const TextStyle(fontSize: 15),
+                        validator: (v) {
+                          if ((v ?? '').trim().isEmpty)
+                            return 'Enter the price';
+                          if (int.tryParse(v!.trim()) == null)
+                            return 'Enter a number';
+                          return null;
+                        },
+                        decoration: _decoration(
+                          hint: 'e.g. 1500',
+                          prefix: '\u20B9 ',
                         ),
                       ),
-                    ),
-
-                    const SizedBox(
-                        height: 30),
+                      const SizedBox(height: 18),
+                      _label('Plan name'),
+                      TextFormField(
+                        controller: planNameController,
+                        textCapitalization: TextCapitalization.words,
+                        maxLength: 40,
+                        style: const TextStyle(fontSize: 15),
+                        validator: (v) => (v ?? '').trim().isEmpty
+                            ? 'Enter a plan name'
+                            : null,
+                        decoration: _decoration(hint: _suggestedName),
+                      ),
+                      const SizedBox(height: 6),
+                      _label('Description', optional: true),
+                      TextFormField(
+                        controller: descriptionController,
+                        maxLines: 3,
+                        maxLength: 200,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: _decoration(
+                          hint: 'e.g. Includes cardio and a diet chart',
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 14),
+                    _summary(),
                   ],
                 ),
               ),
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget buildLabel(
-      String title) {
-
-    return Text(
-
-      title,
-
-      style: const TextStyle(
-
-        fontSize: 15,
-
-        fontWeight:
-        FontWeight.w600,
-
-        color:
-        AppColors.textPrimary,
+          bottomNavigationBar: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+              child: SizedBox(
+                height: 50,
+                child: FilledButton(
+                  onPressed: _saving ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    disabledBackgroundColor: AppColors.primary.withValues(
+                      alpha: .5,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _saving
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          isEdit ? 'Save plan' : 'Create plan',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
+
+  Widget _monthsStepper() {
+    Widget btn(IconData icon, VoidCallback? onTap, String tip) =>
+        IconButton.outlined(
+          tooltip: tip,
+          onPressed: onTap,
+          icon: Icon(icon, size: 18),
+          style: IconButton.styleFrom(
+            side: const BorderSide(color: AppColors.border),
+          ),
+        );
+    return Row(
+      children: [
+        btn(
+          Icons.remove_rounded,
+          months > 1 ? () => setState(() => months--) : null,
+          'One month less',
+        ),
+        Expanded(
+          child: Text(
+            months == 1 ? '1 month' : '$months months',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        btn(
+          Icons.add_rounded,
+          months < 12 ? () => setState(() => months++) : null,
+          'One month more',
+        ),
+      ],
+    );
+  }
+
+  Widget _summary() {
+    final price = _price;
+    final name = planNameController.text.trim().isEmpty
+        ? _suggestedName
+        : planNameController.text.trim();
+    final perMonth = (price != null && months > 1 && price > 0)
+        ? '  \u00B7  ${_rupees.format((price / months).round())} / month'
+        : '';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.card_membership_rounded, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  price == null
+                      ? 'Enter a price  \u00B7  ${months == 1 ? '1 month' : '$months months'}'
+                      : '${_rupees.format(price)} for ${months == 1 ? '1 month' : '$months months'}$perMonth',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _note(String text) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFFBEB),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: const Color(0xFFFDE68A)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.info_outline_rounded,
+          color: Color(0xFFD97706),
+          size: 19,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF92400E)),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _card(List<Widget> children) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    decoration: BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.border.withValues(alpha: .7)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
+
+  Widget _label(String text, {bool optional = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text.rich(
+      TextSpan(
+        text: text,
+        children: [
+          if (optional)
+            const TextSpan(
+              text: '  (optional)',
+              style: TextStyle(
+                fontWeight: FontWeight.w400,
+                color: AppColors.textSecondary,
+              ),
+            ),
+        ],
+      ),
+      style: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textPrimary,
+      ),
+    ),
+  );
+
+  InputDecoration _decoration({required String hint, String? prefix}) =>
+      InputDecoration(
+        hintText: hint,
+        prefixText: prefix,
+        hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
+        isDense: true,
+        filled: true,
+        fillColor: AppColors.inputFill,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: AppColors.border.withValues(alpha: .9)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFDC2626)),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.4),
+        ),
+      );
 }

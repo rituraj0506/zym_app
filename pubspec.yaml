@@ -39,7 +39,7 @@ dependencies:
   flutter_secure_storage: ^10.0.0
   dio: ^5.9.2
   flutter_bloc: ^9.1.1
-  image_picker: ^1.1.2
+  # PHOTO (disabled, see PHOTOS.md): image_picker: ^1.1.2
   shimmer: ^3.0.0
   qr_flutter: ^4.1.0
   intl: ^0.19.0
@@ -55,8 +55,8 @@ dependencies:
   flutter_local_notifications: ^17.2.1
   path_provider: ^2.1.3
   open_file: ^3.5.10
-  image_cropper: ^12.2.1
-  image: ^4.10.1
+  # PHOTO (disabled, see PHOTOS.md): image_cropper: ^12.2.1
+  # PHOTO (disabled, see PHOTOS.md): image: ^4.10.1
   share_plus: ^12.0.2
   font_awesome_flutter: ^11.0.0
   geolocator: ^14.0.2

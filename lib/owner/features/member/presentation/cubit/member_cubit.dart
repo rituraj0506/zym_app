@@ -70,6 +70,7 @@ class MemberCubit extends Cubit<MemberState> {
           hasNextPage: hasNextPage,
           currentPage: currentPage,
           isLoadingMore: false,
+          total: response.pagination?.totalMembers,
         ),
       );
     } catch (e) {
@@ -138,11 +139,12 @@ class MemberCubit extends Cubit<MemberState> {
           "joiningDate": ?joiningDate,
         },
 
-        if (profilePhoto != null)
-          "profilePhoto": await MultipartFile.fromFile(
-            profilePhoto.path,
-            filename: profilePhoto.path.split("/").last,
-          ),
+        // PHOTO (disabled, see PHOTOS.md): the server refuses files now.
+        // if (profilePhoto != null)
+        // "profilePhoto": await MultipartFile.fromFile(
+        // profilePhoto.path,
+        // filename: profilePhoto.path.split("/").last,
+        // ),
       });
 
       final message =
@@ -206,12 +208,13 @@ class MemberCubit extends Cubit<MemberState> {
         "planId": planId,
         "customExpiryDate": ?customExpiryDate,
 
-        if (profilePhoto != null)
-          "profilePhoto": await MultipartFile.fromFile(
-            profilePhoto.path,
-            filename:
-            profilePhoto.path.split("/").last,
-          ),
+        // PHOTO (disabled, see PHOTOS.md): the server refuses files now.
+        // if (profilePhoto != null)
+        // "profilePhoto": await MultipartFile.fromFile(
+        // profilePhoto.path,
+        // filename:
+        // profilePhoto.path.split("/").last,
+        // ),
       });
 
       final message =

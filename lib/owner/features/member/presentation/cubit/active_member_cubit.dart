@@ -102,6 +102,7 @@ class ActiveMemberCubit
             _members,
           ),
           hasMore: _hasMore,
+          total: response.pagination?.totalMembers,
         ),
       );
 

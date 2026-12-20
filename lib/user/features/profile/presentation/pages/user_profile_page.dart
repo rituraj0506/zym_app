@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../cubit/user_profile_cubit.dart';
 import '../cubit/user_profile_state.dart';
-import 'package:zymmanagement/user/api_service/fcm_api_service.dart';
+import 'package:zymmanagement/user/member_logout.dart';
+import 'package:zymmanagement/user/features/home/presentation/cubit/user_dashboard_cubit.dart';
+import 'package:zymmanagement/user/features/notification/presentation/cubit/user_notification_cubit.dart';
 import 'package:zymmanagement/user/model/user_profile_response.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/change_password_page.dart';
+import 'package:zymmanagement/utils/photo_config.dart'; // PHOTO: off for now
 
 class UserProfilePage extends StatefulWidget {
   const UserProfilePage({super.key});
@@ -70,12 +72,15 @@ class _UserProfilePageState extends State<UserProfilePage> {
     );
 
     if (shouldLogout == true) {
-      await FcmApiServices.clearFcmToken();
-      final prefs = await SharedPreferences.getInstance();
-
-      if (!mounted) return;
+      // Reset what this member's screens hold, so the next person on this
+      // phone never sees it (C-B3)…
       await context.read<UserProfileCubit>().clearProfileCache();
-      await prefs.clear();
+      if (!mounted) return;
+      context.read<UserDashboardCubit>().reset();
+      context.read<UserNotificationCubit>().reset();
+
+      // …then sign out: push token, cache, saved login (C-B1)
+      await MemberLogout.run();
 
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(
@@ -320,7 +325,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
     bool isTablet,
   ) {
     final String photo = profile?.profilePhoto ?? "";
-    final bool hasPhoto = photo.trim().isNotEmpty && photo.startsWith("http");
+    final bool hasPhoto = showPhoto(photo);
     final String name = user?.name ?? "Member";
     final String status = (profile?.memberStatus ?? "active").toUpperCase();
     final bool isActive = status == "ACTIVE";

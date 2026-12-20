@@ -1,456 +1,167 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shimmer/shimmer.dart';
+
 import '../../../../../theme/app_colors.dart';
+import '../../../../models/member_response.dart';
 import '../../../fee/cubit/member_fee_cubit.dart';
 import '../../../fee/cubit/member_fee_state.dart';
-import '../cubit/member_cubit.dart';
-import '../cubit/member_state.dart';
+import '../../../fee/presentation/widgets/receipt_share_sheet.dart';
 import '../cubit/active_member_cubit.dart';
 import '../cubit/active_member_state.dart';
 import '../cubit/inactive_member_cubit.dart';
 import '../cubit/inactive_member_state.dart';
+import '../cubit/member_cubit.dart';
+import '../cubit/member_state.dart';
 import '../cubit/search_member_cubit.dart';
 import '../cubit/search_member_state.dart';
+import '../../../../widgets/segmented_tabs.dart';
 import 'add_member_page.dart';
 import 'member_profile_sheet.dart';
 import 'member_tile.dart';
 
-import 'dart:io';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:open_file/open_file.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-
+/// Owner's Members tab: search, All / Active / Not visiting with counts,
+/// and a compact list with quick call and WhatsApp.
 class MemberDetailsPage extends StatefulWidget {
-  const MemberDetailsPage({
-    super.key,
-  });
+  const MemberDetailsPage({super.key});
 
   @override
-  State<MemberDetailsPage> createState() =>
-      _MemberDetailsPageState();
+  State<MemberDetailsPage> createState() => _MemberDetailsPageState();
 }
 
-class _MemberDetailsPageState
-    extends State<MemberDetailsPage> {
-
+class _MemberDetailsPageState extends State<MemberDetailsPage> {
   int selectedTab = 0;
-
-  final ScrollController scrollController =
-  ScrollController();
-
   bool isSearching = false;
-
   Timer? _debounce;
 
-  final TextEditingController searchController =
-  TextEditingController();
-
-
+  final ScrollController scrollController = ScrollController();
+  final TextEditingController searchController = TextEditingController();
 
   @override
   void initState() {
-
     super.initState();
-
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) {
-
-      context
-          .read<MemberCubit>()
-          .getAllMembers();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<MemberCubit>().getAllMembers();
+      // Counts for the other tabs show once they are loaded.
+      context.read<ActiveMemberCubit>().getActiveMembers(isRefresh: true);
+      context.read<InActiveMemberCubit>().getINActiveMembers(isRefresh: true);
     });
-
-    scrollController.addListener(
-      _paginationListener,
-    );
+    scrollController.addListener(_paginationListener);
   }
-
-  void _paginationListener() {
-
-    if (!scrollController.hasClients) {
-      return;
-    }
-
-    final maxScroll =
-        scrollController
-            .position
-            .maxScrollExtent;
-
-    final currentScroll =
-        scrollController
-            .position
-            .pixels;
-
-    if (currentScroll >=
-        maxScroll - 200) {
-
-      /// ALL MEMBERS
-      if (selectedTab == 0) {
-
-        context
-            .read<MemberCubit>()
-            .getAllMembers();
-      }
-
-      /// ACTIVE MEMBERS
-      else if (selectedTab == 1) {
-
-        context
-            .read<ActiveMemberCubit>()
-            .getActiveMembers();
-      }
-
-      /// NOT VISITING MEMBERS
-      else {
-
-        context
-            .read<InActiveMemberCubit>()
-            .getINActiveMembers();
-      }
-    }
-  }
-
 
   @override
   void dispose() {
-
     _debounce?.cancel();
-
     searchController.dispose();
-
     scrollController.dispose();
-
     super.dispose();
   }
 
+  void _paginationListener() {
+    if (isSearching || !scrollController.hasClients) return;
+    final pos = scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 200) return;
+
+    if (selectedTab == 0) {
+      context.read<MemberCubit>().getAllMembers();
+    } else if (selectedTab == 1) {
+      context.read<ActiveMemberCubit>().getActiveMembers();
+    } else {
+      context.read<InActiveMemberCubit>().getINActiveMembers();
+    }
+  }
+
+  Future<void> _refreshTab(int index) async {
+    if (index == 0) {
+      await context.read<MemberCubit>().refreshMembers();
+    } else if (index == 1) {
+      await context.read<ActiveMemberCubit>().getActiveMembers(isRefresh: true);
+    } else {
+      await context.read<InActiveMemberCubit>().getINActiveMembers(
+        isRefresh: true,
+      );
+    }
+  }
+
+  void _selectTab(int index) {
+    if (index == selectedTab) return;
+    setState(() => selectedTab = index);
+    if (scrollController.hasClients) scrollController.jumpTo(0);
+    _refreshTab(index);
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {}); // shows / hides the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      if (value.trim().isEmpty) {
+        setState(() => isSearching = false);
+        return;
+      }
+      setState(() => isSearching = true);
+      context.read<SearchMemberCubit>().searchMembers(keyword: value.trim());
+    });
+  }
+
+  void _clearSearch() {
+    _debounce?.cancel();
+    searchController.clear();
+    FocusScope.of(context).unfocus();
+    setState(() => isSearching = false);
+  }
+
+  Future<void> _openAddMember() async {
+    final memberCubit = context.read<MemberCubit>();
+    final added = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const AddMemberPage()),
+    );
+    if (added == true) memberCubit.getAllMembers(isRefresh: true);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = MediaQuery.of(context).size.width > 700;
 
-    final size = MediaQuery.of(context).size;
-
-    final bool isTablet = size.width > 700;
-
-    double w(double value) =>
-        size.width * (value / 390);
-
-    double h(double value) =>
-        size.height * (value / 844);
-
-    return BlocListener<
-        MemberFeeCubit,
-        MemberFeeState>(
-      listener: (context, state) async {
-
-        if (state is MemberFeeLoading) {
-
-          ScaffoldMessenger.of(context)
-              .showSnackBar(
-            const SnackBar(
-              content: Text(
-                "Generating PDF...",
-              ),
-            ),
-          );
-        }
-
-        if (state is PdfDownloadedState) {
-          final dir = await getTemporaryDirectory();
-          final file = File(
-            "${dir.path}/receipt_${DateTime.now().millisecondsSinceEpoch}.pdf",
-          );
-
-          await file.writeAsBytes(
-            state.pdfBytes,
-          );
-
-          if (!context.mounted) return;
-          _showReceiptActionSheet(context, file);
-        }
-
-        if (state is MemberFeeError) {
-
-          ScaffoldMessenger.of(context)
-              .showSnackBar(
-            SnackBar(
-              content: Text(
-                state.message,
-              ),
-            ),
-          );
-        }
-      },
-
+    return BlocListener<MemberFeeCubit, MemberFeeState>(
+      listener: _onReceiptState,
       child: Scaffold(
-
-        backgroundColor:
-        AppColors.background,
-
+        backgroundColor: AppColors.background,
         body: SafeArea(
           child: Center(
-            child: Container(
-
-              constraints: BoxConstraints(
-                maxWidth: isTablet
-                    ? 650
-                    : double.infinity,
-              ),
-
-              padding:
-              EdgeInsets.all(w(18)),
-
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
-                  /// TITLE
-                  Text(
-                    "Members",
-                    style: TextStyle(
-                      fontSize:
-                      isTablet
-                          ? 28
-                          : 22,
-                      fontWeight:
-                      FontWeight.bold,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _header(),
+                        const SizedBox(height: 16),
+                        _searchField(),
+                        const SizedBox(height: 14),
+                        if (!isSearching) _segments(),
+                        if (!isSearching && selectedTab == 2)
+                          _notVisitingNote(),
+                      ],
                     ),
                   ),
-
-                  SizedBox(
-                    height: h(18),
-                  ),
-
-                  /// SEARCH
-                  Row(
-                    children: [
-
-                      Expanded(
-                        child: Container(
-
-                          height:
-                          isTablet
-                              ? 58
-                              : 50,
-
-                          decoration:
-                          BoxDecoration(
-                            color:
-                            Colors.white,
-                            borderRadius:
-                            BorderRadius.circular(
-                              16,
-                            ),
-                            border: Border.all(
-                              color: Colors
-                                  .grey
-                                  .shade300,
-                            ),
-                          ),
-
-                          child: TextField(
-
-                            controller:
-                            searchController,
-
-                            onChanged:
-                                (value) {
-
-                              _debounce
-                                  ?.cancel();
-
-                              _debounce =
-                                  Timer(
-                                    const Duration(
-                                      milliseconds:
-                                      500,
-                                    ),
-                                        () {
-
-                                      if (value
-                                          .trim()
-                                          .isEmpty) {
-
-                                        setState(() {
-                                          isSearching =
-                                          false;
-                                        });
-
-                                        context
-                                            .read<
-                                            MemberCubit>()
-                                            .getAllMembers(
-                                          isRefresh:
-                                          true,
-                                        );
-
-                                        return;
-                                      }
-
-                                      setState(() {
-                                        isSearching =
-                                        true;
-                                      });
-
-                                      context
-                                          .read<
-                                          SearchMemberCubit>()
-                                          .searchMembers(
-                                        keyword:
-                                        value,
-                                      );
-                                    },
-                                  );
-                            },
-
-                            decoration:
-                            const InputDecoration(
-                              hintText:
-                              "Search member...",
-                              prefixIcon:
-                              Icon(
-                                Icons.search,
-                              ),
-                              border:
-                              InputBorder
-                                  .none,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      SizedBox(
-                        width: w(12),
-                      ),
-
-                      Container(
-                        height:
-                        isTablet
-                            ? 58
-                            : 50,
-
-                        width:
-                        isTablet
-                            ? 58
-                            : 50,
-
-                        decoration:
-                        BoxDecoration(
-                          color:
-                          Colors.white,
-                          borderRadius:
-                          BorderRadius.circular(
-                            16,
-                          ),
-                          border: Border.all(
-                            color: Colors
-                                .grey
-                                .shade300,
-                          ),
-                        ),
-
-                        child: const Icon(
-                          Icons.tune_rounded,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  SizedBox(
-                    height: h(18),
-                  ),
-
-                  /// TABS
-                  Row(
-                    children: [
-
-                      _buildTab(
-                        title: "All",
-                        index: 0,
-                        isTablet:
-                        isTablet,
-                      ),
-
-                      SizedBox(
-                        width: w(10),
-                      ),
-
-                      _buildTab(
-                        title: "Active",
-                        index: 1,
-                        isTablet:
-                        isTablet,
-                      ),
-
-                      SizedBox(
-                        width: w(10),
-                      ),
-
-                      _buildTab(
-                        title:
-                        "Not Visiting",
-                        index: 2,
-                        isTablet:
-                        isTablet,
-                      ),
-                    ],
-                  ),
-
-                  SizedBox(
-                    height: h(24),
-                  ),
-
+                  const SizedBox(height: 12),
                   Expanded(
-                    child:
-                    RefreshIndicator(
-
-                      onRefresh:
-                          () async {
-
-                        if (selectedTab ==
-                            0) {
-
-                          await context
-                              .read<
-                              MemberCubit>()
-                              .refreshMembers();
-                        }
-
-                        else if
-                        (selectedTab ==
-                            1) {
-
-                          await context
-                              .read<
-                              ActiveMemberCubit>()
-                              .getActiveMembers(
-                            isRefresh:
-                            true,
-                          );
-                        }
-
-                        else {
-
-                          await context
-                              .read<
-                              InActiveMemberCubit>()
-                              .getINActiveMembers(
-                            isRefresh:
-                            true,
-                          );
-                        }
-                      },
-
-                      child:
-                      _buildBody(
-                        isTablet:
-                        isTablet,
-                        h: h,
-                      ),
+                    child: RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: () => isSearching
+                          ? context.read<SearchMemberCubit>().searchMembers(
+                              keyword: searchController.text.trim(),
+                            )
+                          : _refreshTab(selectedTab),
+                      child: _buildBody(isTablet),
                     ),
                   ),
                 ],
@@ -462,789 +173,554 @@ class _MemberDetailsPageState
     );
   }
 
-  /// BODY
-  Widget _buildBody({
-    required bool isTablet,
-    required double Function(double) h,
-  }) {
+  // ---------------------------------------------------------------- header
 
+  Widget _header() {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Members',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              BlocBuilder<MemberCubit, MemberState>(
+                buildWhen: (_, s) => s is MemberLoaded,
+                builder: (context, state) {
+                  final total = state is MemberLoaded ? state.total : null;
+                  return Text(
+                    total == null
+                        ? 'Everyone in your gym'
+                        : '$total ${total == 1 ? 'member' : 'members'}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        FilledButton.icon(
+          onPressed: _openAddMember,
+          icon: const Icon(Icons.add_rounded, size: 19),
+          label: const Text(
+            'Add member',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+          ),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _searchField() {
+    return TextField(
+      controller: searchController,
+      onChanged: _onSearchChanged,
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 14.5),
+      decoration: InputDecoration(
+        hintText: 'Search by name or mobile number',
+        hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
+        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.hint),
+        suffixIcon: searchController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear',
+                onPressed: _clearSearch,
+                icon: const Icon(Icons.close_rounded, size: 20),
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: AppColors.border.withValues(alpha: .9)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+        ),
+      ),
+    );
+  }
+
+  Widget _segments() {
+    final memberTotal = context.select<MemberCubit, int?>(
+      (c) => c.state is MemberLoaded ? (c.state as MemberLoaded).total : null,
+    );
+    final activeTotal = context.select<ActiveMemberCubit, int?>(
+      (c) => c.state is ActiveMemberLoaded
+          ? (c.state as ActiveMemberLoaded).total
+          : null,
+    );
+    final inactiveTotal = context.select<InActiveMemberCubit, int?>(
+      (c) => c.state is InActiveMemberLoaded
+          ? (c.state as InActiveMemberLoaded).total
+          : null,
+    );
+
+    return SegmentedTabs(
+      items: [
+        SegmentItem('All', memberTotal),
+        SegmentItem('Active', activeTotal),
+        SegmentItem('Not visiting', inactiveTotal),
+      ],
+      selected: selectedTab,
+      onChanged: _selectTab,
+    );
+  }
+
+  Widget _notVisitingNote() {
+    return BlocBuilder<InActiveMemberCubit, InActiveMemberState>(
+      builder: (context, state) {
+        final days = state is InActiveMemberLoaded
+            ? state.inactiveAfterDays
+            : 0;
+        if (days <= 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                size: 15,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Active members with no check-in in the last $days days.',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------- body
+
+  Widget _buildBody(bool isTablet) {
     if (isSearching) {
-
-      return BlocBuilder<
-          SearchMemberCubit,
-          SearchMemberState>(
+      return BlocBuilder<SearchMemberCubit, SearchMemberState>(
         builder: (context, state) {
-
-          if (state is SearchMemberLoading) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-
+          if (state is SearchMemberLoading) return _loadingList(isTablet);
           if (state is SearchMemberError) {
-            return Center(
-              child: Text(state.message),
+            return _errorView(
+              state.message,
+              () => context.read<SearchMemberCubit>().searchMembers(
+                keyword: searchController.text.trim(),
+              ),
             );
           }
-
           if (state is SearchMemberLoaded) {
-
-            return _memberListView(
-              members:
-              state.response.data ?? [],
+            final found = state.response.data ?? [];
+            return _memberList(
+              members: found,
               isTablet: isTablet,
               isLoadingMore: false,
+              header: found.isEmpty
+                  ? null
+                  : '${found.length} ${found.length == 1 ? 'result' : 'results'}',
+              empty: _emptyView(
+                icon: Icons.search_off_rounded,
+                title: 'No members found',
+                message:
+                    'Nothing matches "${searchController.text.trim()}". Try another name or number.',
+              ),
             );
           }
-
-          return const SizedBox();
+          return const SizedBox.shrink();
         },
       );
     }
-    /// ================= ALL =================
 
     if (selectedTab == 0) {
-
-      return BlocBuilder<
-          MemberCubit,
-          MemberState>(
-        builder: (
-            context,
-            state,
-            ) {
-
-          /// LOADING
-          if (state
-          is MemberLoading) {
-
-            return _loadingList(
-              isTablet:
-              isTablet,
-              h: h,
-            );
-          }
-
-          /// ERROR
-          if (state
-          is MemberError) {
-
-            return Center(
-              child: Text(
-                state.message,
+      return BlocBuilder<MemberCubit, MemberState>(
+        // Add / edit member use this cubit too; their states are not for the list.
+        buildWhen: (_, s) =>
+            s is MemberInitial ||
+            s is MemberLoading ||
+            s is MemberLoaded ||
+            s is MemberError,
+        builder: (context, state) {
+          final cubit = context.read<MemberCubit>();
+          if (state is MemberLoaded) {
+            return _memberList(
+              members: state.members,
+              isTablet: isTablet,
+              isLoadingMore: state.isLoadingMore,
+              empty: _emptyView(
+                icon: Icons.groups_outlined,
+                title: 'No members yet',
+                message:
+                    'Add your first member to start tracking plans and attendance.',
+                actionLabel: 'Add member',
+                onAction: _openAddMember,
               ),
             );
           }
-
-          /// SUCCESS
-          if (state
-          is MemberLoaded) {
-
-            return _memberListView(
-              members:
-              state.members,
-
-              isTablet:
-              isTablet,
-
-              isLoadingMore:
-              state.isLoadingMore,
-            );
+          if (state is MemberError) {
+            // A failed add / edit must not hide the list that is already loaded.
+            if (cubit.allMembers.isNotEmpty) {
+              return _memberList(
+                members: cubit.allMembers,
+                isTablet: isTablet,
+                isLoadingMore: false,
+                empty: const SizedBox.shrink(),
+              );
+            }
+            return _errorView(state.message, () => cubit.refreshMembers());
           }
-
-          return const SizedBox();
+          return _loadingList(isTablet);
         },
       );
     }
-
-    /// ================= ACTIVE =================
 
     if (selectedTab == 1) {
-
-      return BlocBuilder<
-          ActiveMemberCubit,
-          ActiveMemberState>(
-        builder: (
-            context,
-            state,
-            ) {
-
-          /// LOADING
-          if (state
-          is ActiveMemberLoading) {
-
-            return _loadingList(
-              isTablet:
-              isTablet,
-              h: h,
-            );
-          }
-
-          /// ERROR
-          if (state
-          is ActiveMemberError) {
-
-            return Center(
-              child: Text(
-                state.message,
+      return BlocBuilder<ActiveMemberCubit, ActiveMemberState>(
+        builder: (context, state) {
+          if (state is ActiveMemberLoaded ||
+              state is ActiveMemberPaginationLoading) {
+            final members = state is ActiveMemberLoaded
+                ? state.members
+                : (state as ActiveMemberPaginationLoading).members;
+            return _memberList(
+              members: members,
+              isTablet: isTablet,
+              isLoadingMore: state is ActiveMemberPaginationLoading,
+              empty: _emptyView(
+                icon: Icons.event_available_outlined,
+                title: 'No active members',
+                message: 'Members with a running plan show here.',
               ),
             );
           }
-
-          /// SUCCESS
-          if (state
-          is ActiveMemberLoaded) {
-
-            return _memberListView(
-              members:
-              state.members,
-
-              isTablet:
-              isTablet,
-
-              isLoadingMore:
-              false,
-            );
+          if (state is ActiveMemberError) {
+            return _errorView(state.message, () => _refreshTab(1));
           }
-
-          /// PAGINATION LOADING
-          if (state
-          is ActiveMemberPaginationLoading) {
-
-            return _memberListView(
-              members:
-              state.members,
-
-              isTablet:
-              isTablet,
-
-              isLoadingMore:
-              true,
-            );
-          }
-
-          return const SizedBox();
+          return _loadingList(isTablet);
         },
       );
     }
 
-    /// ================= NOT VISITING =================
-
-    return BlocBuilder<
-        InActiveMemberCubit,
-        InActiveMemberState>(
-      builder: (
-          context,
-          state,
-          ) {
-
-        /// LOADING
-        if (state
-        is InActiveMemberLoading) {
-
-          return _loadingList(
-            isTablet:
-            isTablet,
-            h: h,
-          );
-        }
-
-        /// ERROR
-        if (state
-        is InActiveMemberError) {
-
-          return Center(
-            child: Text(
-              state.message,
+    return BlocBuilder<InActiveMemberCubit, InActiveMemberState>(
+      builder: (context, state) {
+        if (state is InActiveMemberLoaded ||
+            state is InActiveMemberPaginationLoading) {
+          final members = state is InActiveMemberLoaded
+              ? state.members
+              : (state as InActiveMemberPaginationLoading).members;
+          return _memberList(
+            members: members,
+            isTablet: isTablet,
+            isLoadingMore: state is InActiveMemberPaginationLoading,
+            showLastVisit: true,
+            empty: _emptyView(
+              icon: Icons.emoji_events_outlined,
+              title: 'Everyone is visiting',
+              message: 'No active member has been away for long.',
             ),
           );
         }
-
-        /// SUCCESS
-        if (state
-        is InActiveMemberLoaded) {
-
-          return _memberListView(
-            members:
-            state.members,
-
-            isTablet:
-            isTablet,
-
-            isLoadingMore:
-            false,
-          );
+        if (state is InActiveMemberError) {
+          return _errorView(state.message, () => _refreshTab(2));
         }
-
-        /// PAGINATION LOADING
-        if (state
-        is InActiveMemberPaginationLoading) {
-
-          return _memberListView(
-            members:
-            state.members,
-
-            isTablet:
-            isTablet,
-
-            isLoadingMore:
-            true,
-          );
-        }
-
-        return const SizedBox();
+        return _loadingList(isTablet);
       },
     );
   }
 
-  /// TAB
-  Widget _buildTab({
-    required String title,
-    required int index,
-    required bool isTablet,
-  }) {
-
-    final bool isSelected =
-        selectedTab == index;
-
-    return Expanded(
-      child: GestureDetector(
-
-        onTap: () {
-
-          setState(() {
-            selectedTab = index;
-          });
-
-          /// ALL
-          if (index == 0) {
-
-            context
-                .read<MemberCubit>()
-                .getAllMembers(
-              isRefresh: true,
-            );
-          }
-
-          /// ACTIVE
-          else if (index == 1) {
-
-            context
-                .read<ActiveMemberCubit>()
-                .getActiveMembers(
-              isRefresh: true,
-            );
-          }
-
-          /// NOT VISITING
-          else {
-
-            context
-                .read<
-                InActiveMemberCubit>()
-                .getINActiveMembers(
-              isRefresh: true,
-            );
-          }
-        },
-
-        child: Container(
-
-          height:
-          isTablet
-              ? 52
-              : 46,
-
-          alignment:
-          Alignment.center,
-
-          decoration:
-          BoxDecoration(
-
-            color:
-            isSelected
-                ? AppColors
-                .primary
-                .withOpacity(.1)
-                : Colors
-                .grey
-                .shade100,
-
-            borderRadius:
-            BorderRadius.circular(
-              14,
-            ),
-
-            border: Border.all(
-              color:
-              isSelected
-                  ? AppColors
-                  .primary
-                  : Colors
-                  .transparent,
-            ),
-          ),
-
-          child: Text(
-
-            title,
-
-            style: TextStyle(
-              fontSize:
-              isTablet
-                  ? 15
-                  : 13,
-
-              fontWeight:
-              FontWeight.w600,
-
-              color:
-              isSelected
-                  ? AppColors
-                  .primary
-                  : Colors.black87,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// MEMBER LIST
-  Widget _memberListView({
-    required List members,
+  Widget _memberList({
+    required List<MemberData> members,
     required bool isTablet,
     required bool isLoadingMore,
+    required Widget empty,
+    bool showLastVisit = false,
+    String? header,
   }) {
-
     if (members.isEmpty) {
-
-      return Center(
-        child: Column(
-          mainAxisAlignment:
-          MainAxisAlignment.center,
-
-          children: const [
-
-            Icon(
-              Icons.people_outline,
-              size: 60,
-              color: Colors.grey,
-            ),
-
-            SizedBox(
-              height: 12,
-            ),
-
-            Text(
-              "No Members Found",
-            ),
-          ],
+      // Still scrollable, so pull-to-refresh works on an empty list.
+      return LayoutBuilder(
+        builder: (context, c) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(height: c.maxHeight, child: empty),
         ),
       );
     }
 
+    final extra = (header != null ? 1 : 0);
     return ListView.separated(
-
-      controller:
-      scrollController,
-
-      physics:
-      const BouncingScrollPhysics(),
-
-      itemCount:
-      members.length +
-          (isLoadingMore
-              ? 1
-              : 0),
-
-      separatorBuilder:
-          (_, __) =>
-      const SizedBox(
-        height: 18,
-      ),
-
-      itemBuilder:
-          (context, index) {
-
-        /// PAGINATION LOADER
-        if (index ==
-            members.length) {
-
-          return const Padding(
-            padding:
-            EdgeInsets.all(
-              20,
-            ),
-
-            child: Center(
-              child:
-              CircularProgressIndicator(),
+      controller: scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
+      itemCount: members.length + extra + (isLoadingMore ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        if (header != null && index == 0) {
+          return Text(
+            header,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
             ),
           );
         }
+        final i = index - extra;
+        if (i >= members.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(
+              child: SizedBox(
+                height: 24,
+                width: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.4),
+              ),
+            ),
+          );
+        }
+        return _tile(members[i], isTablet, showLastVisit);
+      },
+    );
+  }
 
-        final member =
-        members[index];
+  Widget _tile(MemberData member, bool isTablet, bool showLastVisit) {
+    final name = member.name.trim().isNotEmpty
+        ? member.name.trim()
+        : (member.user?.name ?? '');
+    final phone = member.mobNo.trim().isNotEmpty
+        ? member.mobNo.trim()
+        : (member.user?.mobNo ?? '');
 
-        final String memberName = (member.name != null && member.name.toString().trim().isNotEmpty)
-            ? member.name.toString().trim()
-            : (member.user?.name ?? "");
+    void openProfile() => MemberProfileSheet.show(context, member: member);
 
-        final String memberPhone = (member.mobNo != null && member.mobNo.toString().trim().isNotEmpty)
-            ? member.mobNo.toString().trim()
-            : (member.user?.mobNo?.toString() ?? "");
+    return MemberTile(
+      name: name,
+      mobNo: phone,
+      status: member.memberStatus,
+      image: member.profilePhoto,
+      planName: member.isExistingMember
+          ? 'Existing membership'
+          : member.plan?.planName,
+      planMonths: member.isExistingMember
+          ? null
+          : member.plan?.durationInMonths,
+      expiryDate: member.expiryDate,
+      lastVisit: member.lastAttendanceDate,
+      showLastVisit: showLastVisit,
+      isTablet: isTablet,
+      onTap: openProfile,
+      onViewProfile: openProfile,
+      onEdit: () async {
+        final memberCubit = context.read<MemberCubit>();
+        final updated = await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => AddMemberPage(member: member)),
+        );
+        if (updated == true) memberCubit.getAllMembers(isRefresh: true);
+      },
+      onDownloadPdf: member.hasReceipt
+          ? () => context.read<MemberFeeCubit>().downloadLatestReceiptPdf(
+              member.id,
+            )
+          : null,
+    );
+  }
 
-        return MemberTile(
-          name: memberName,
-          mobNo: memberPhone,
-          status: member.memberStatus ?? "",
-          image: member.profilePhoto ?? "",
-          planName: member.isExistingMember ? "Ongoing Membership" : member.plan?.planName,
-          planMonths: member.isExistingMember ? null : member.plan?.durationInMonths,
-          expiryDate: member.expiryDate,
-          isTablet: isTablet,
-          onEdit: () {
-            final memberCubit = context.read<MemberCubit>();
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => AddMemberPage(
-                  member: member,
+  // ---------------------------------------------------------------- states
+
+  Widget _loadingList(bool isTablet) {
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
+      itemCount: 8,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, _) => Shimmer.fromColors(
+        baseColor: const Color(0xFFE9EAF0),
+        highlightColor: const Color(0xFFF6F7FA),
+        child: Container(
+          height: 70,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              const CircleAvatar(radius: 22, backgroundColor: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(height: 12, width: 130, color: Colors.white),
+                    const SizedBox(height: 8),
+                    Container(height: 10, width: 190, color: Colors.white),
+                  ],
                 ),
               ),
-            ).then((updated) {
-              if (updated == true) {
-                memberCubit.getAllMembers(isRefresh: true);
-              }
-            });
-          },
-          onDownloadPdf: (member.hasReceipt == false)
-              ? null
-              : () async {
-                  final memberId = member.id ?? "";
-                  context
-                      .read<MemberFeeCubit>()
-                      .downloadLatestReceiptPdf(memberId);
-                },
-          onViewProfile: () {
-            MemberProfileSheet.show(
-              context,
-              member: member,
-            );
-          },
-          onTap: () {
-            MemberProfileSheet.show(
-              context,
-              member: member,
-            );
-          },
-        );
-
-      },
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-
-  /// LOADING LIST
-  Widget _loadingList({
-    required bool isTablet,
-    required double Function(double) h,
+  Widget _emptyView({
+    required IconData icon,
+    required String title,
+    required String message,
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
-
-    return ListView.separated(
-
-      physics:
-      const BouncingScrollPhysics(),
-
-      itemCount: 8,
-
-      separatorBuilder:
-          (_, __) =>
-          SizedBox(
-            height: h(18),
-          ),
-
-      itemBuilder:
-          (_, __) {
-
-        return _skeletonTile(
-          isTablet:
-          isTablet,
-        );
-      },
-    );
-  }
-
-  /// SKELETON
-  Widget _skeletonTile({
-    required bool isTablet,
-  }) {
-
-    return Shimmer.fromColors(
-
-      baseColor:
-      Colors.grey.shade300,
-
-      highlightColor:
-      Colors.grey.shade100,
-
-      child: Container(
-
-        padding:
-        const EdgeInsets.all(
-          14,
-        ),
-
-        decoration:
-        BoxDecoration(
-          color: Colors.white,
-
-          borderRadius:
-          BorderRadius.circular(
-            18,
-          ),
-        ),
-
-        child: Row(
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-
-            CircleAvatar(
-
-              radius:
-              isTablet
-                  ? 28
-                  : 24,
-
-              backgroundColor:
-              Colors.white,
+            Container(
+              height: 64,
+              width: 64,
+              decoration: const BoxDecoration(
+                color: AppColors.primaryLight,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: AppColors.primary, size: 30),
             ),
-
-            const SizedBox(
-              width: 14,
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            if (actionLabel != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: onAction,
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: Text(actionLabel),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
-            Expanded(
+  Widget _errorView(String message, VoidCallback onRetry) {
+    return LayoutBuilder(
+      builder: (context, c) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: c.maxHeight,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
               child: Column(
-
-                crossAxisAlignment:
-                CrossAxisAlignment
-                    .start,
-
+                mainAxisSize: MainAxisSize.min,
                 children: [
-
-                  Container(
-                    height: 14,
-                    width: 120,
-                    color:
-                    Colors.white,
+                  const Icon(
+                    Icons.cloud_off_rounded,
+                    size: 44,
+                    color: AppColors.hint,
                   ),
-
-                  const SizedBox(
-                    height: 10,
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Could not load members',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-
-                  Container(
-                    height: 12,
-                    width: 180,
-                    color:
-                    Colors.white,
+                  const SizedBox(height: 6),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: onRetry,
+                    child: const Text('Retry'),
                   ),
                 ],
               ),
             ),
-
-            Container(
-
-              height: 26,
-
-              width: 70,
-
-              decoration:
-              BoxDecoration(
-                color:
-                Colors.white,
-
-                borderRadius:
-                BorderRadius
-                    .circular(
-                  30,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  void _showReceiptActionSheet(BuildContext context, File file) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF25D366).withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const FaIcon(
-                        FontAwesomeIcons.whatsapp,
-                        color: Color(0xFF25D366),
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Receipt PDF Ready",
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            "Send receipt directly to member or view on device",
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
+  // ---------------------------------------------------------------- receipt
 
-                // Share on WhatsApp / Apps Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      try {
-                        final box =
-                            context.findRenderObject() as RenderBox?;
-                        final rect = box != null
-                            ? box.localToGlobal(Offset.zero) & box.size
-                            : null;
-
-                        await SharePlus.instance.share(
-                          ShareParams(
-                            files: [
-                              XFile(
-                                file.path,
-                                mimeType: 'application/pdf',
-                                name: 'Gym_Membership_Receipt.pdf',
-                              ),
-                            ],
-                            text:
-                                "Dear Member, here is your Gym Membership Fee Receipt.",
-                            sharePositionOrigin: rect,
-                          ),
-                        );
-                      } catch (e) {
-                        debugPrint("Error sharing PDF: $e");
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: Colors.red.shade700,
-                              content: Text(
-                                "Share error: $e\n(Naye plugin ke liye app ko ek baar Stop karke dobara Run karein)",
-                              ),
-                            ),
-                          );
-                        }
-                      }
-                    },
-                    icon: const FaIcon(
-                      FontAwesomeIcons.whatsapp,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    label: const Text(
-                      "Share on WhatsApp / Apps",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF25D366),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // Open / View PDF Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      OpenFile.open(file.path);
-                    },
-                    icon: const Icon(
-                      Icons.picture_as_pdf_rounded,
-                      color: Colors.red,
-                      size: 20,
-                    ),
-                    label: const Text(
-                      "Open & View PDF",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: Colors.grey.shade300),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Future<void> _onReceiptState(
+    BuildContext context,
+    MemberFeeState state,
+  ) async {
+    if (state is MemberFeeLoading) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Preparing the receipt...')));
+    }
+    if (state is PdfDownloadedState) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      await showReceiptFromBytes(context, state.pdfBytes);
+      return;
+    }
+    if (state is MemberFeeError) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(state.message)));
+    }
   }
 }

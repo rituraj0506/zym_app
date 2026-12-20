@@ -1,3 +1,7 @@
+// PHOTO (disabled, 20 Dec 2026, see PHOTOS.md): pick, crop and shrink a photo.
+// The whole file is commented out together with the image_picker,
+// image_cropper and image packages in pubspec.yaml. Un-comment both to use it.
+/*
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -216,3 +220,4 @@ class ImageHelper {
     }
   }
 }
+*/

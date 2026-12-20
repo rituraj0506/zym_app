@@ -1,6 +1,6 @@
 # IST dates in plan expiry, payments and notifications
 
-**Status:** Code done 19 Dec 2026 (backend 186/186 tests). Not committed or deployed. Migration dry run on Atlas OK; `--apply` waits for a yes. Phone checks go with the end-of-development checks.
+**Status:** Code done, committed + live (9cf3061, 19 Dec 2026); migration applied on Atlas. Only the phone checks are left (with the end-of-development checks).
 **Repo:** backend `C:\Users\ritur\zym_backend`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`
 
@@ -91,4 +91,7 @@
   - **App:** no change needed. A new expiry at `18:29:59.999Z` is the same date in UTC and in IST, so the app shows the right date whether a screen converts to local time or not. Joining dates (`12:00Z` old, `06:30Z` new) are also the same date in both.
   - **Order:** deploy the backend first, then run `--apply` (so the old code can't write new `23:59:59.999Z` values afterwards). Either order works for reading, thanks to `expiryDayOf`.
   - **Found, not in scope:** `/members/add` uses `newUser` in its `catch`, but it is declared with `let` inside the `try`, so any error there throws a ReferenceError and leaves a half-made user. Separate small fix.
+- 19 Dec 2026: State check (read-only). App committed + pushed as `7359e2f`. Backend changes (19 Dec simplification + IST dates) are **not committed yet**. The live server still runs 2cd6813 (`/scan-qr` → 401). The IST expiry migration has not run (dry run 14/2/14), which is correct: it runs after the backend deploy.
+- 19 Dec 2026: Backend committed + pushed by ritur0506 as 9cf3061 (20 files). Render deployed it: live `/scan-qr` now returns 404. The IST expiry migration (`--apply`) is next and waits for a yes.
+- 19 Dec 2026: Migration applied on Atlas without a backup (ritur0506: dummy data). Modified: members.expiryDate 14, users.subscriptionExpiryDate 2, payments.endDate 14. Checked with a dry run afterwards: 0 left; all expiry and end dates are now 18:29:59.999Z.
 

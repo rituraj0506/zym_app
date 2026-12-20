@@ -317,4 +317,6 @@ Parked on 19 Dec 2026 (ritur0506): not needed for the market release, because gy
 - 19 Dec 2026: Decision (ritur0506): finish building all features first, one by one, and do every phone check (Phases 0–3 exit gates, including the fake-GPS Flagged test) together at the end. Phase 3 plan written, waiting for approval.
 - 19 Dec 2026: Phase 3 (device binding) moved to `trackers/pending/DEVICE_BINDING_TRACKER.md` (ritur0506: gym attendance isn't mandatory, so it's not needed for the first release).
 - 19 Dec 2026: Release priorities agreed. F10 kept until after the release (see loose ends). IST dates for expiry and payments started now: its tracker moved from `pending/` to `working_on/`.
+- 19 Dec 2026: State check (read-only). App committed + pushed as `7359e2f`. Backend changes (19 Dec simplification + IST dates) are **not committed yet**. The live server still runs 2cd6813 (`/scan-qr` → 401). The IST expiry migration has not run (dry run 14/2/14), which is correct: it runs after the backend deploy.
+- 19 Dec 2026: Backend committed + pushed by ritur0506 as 9cf3061 (20 files). Render deployed it: live `/scan-qr` now returns 404. The IST expiry migration (`--apply`) is next and waits for a yes.
 

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../../theme/app_colors.dart';
+import '../../../../../utils/photo_config.dart'; // PHOTO: off for now
 import '../../../../../owner/models/member_response.dart';
 import '../../../attendance/presentation/widgets/manual_attendance_button.dart';
 
@@ -123,8 +124,7 @@ class MemberProfileSheet extends StatelessWidget {
                       children: [
                         // Avatar (Clickable to view full image)
                         GestureDetector(
-                          onTap: (member.profilePhoto.trim().isNotEmpty &&
-                                  member.profilePhoto.startsWith("http"))
+                          onTap: showPhoto(member.profilePhoto)
                               ? () => _viewFullImage(
                                     context,
                                     member.profilePhoto,
@@ -144,8 +144,7 @@ class MemberProfileSheet extends StatelessWidget {
                                   ),
                                 ),
                                 child: ClipOval(
-                                  child: (member.profilePhoto.trim().isNotEmpty &&
-                                          member.profilePhoto.startsWith("http"))
+                                  child: showPhoto(member.profilePhoto)
                                       ? CachedNetworkImage(
                                           imageUrl: member.profilePhoto,
                                           fit: BoxFit.cover,
@@ -183,8 +182,7 @@ class MemberProfileSheet extends StatelessWidget {
                                         ),
                                 ),
                               ),
-                              if (member.profilePhoto.trim().isNotEmpty &&
-                                  member.profilePhoto.startsWith("http"))
+                              if (showPhoto(member.profilePhoto))
                                 Positioned(
                                   bottom: 0,
                                   right: 0,

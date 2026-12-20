@@ -1,715 +1,170 @@
 import 'package:flutter/material.dart';
-import '../widgets/attendance_source_badge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:zymmanagement/owner/features/attendance/presentation/pages/attendance_by_date.dart';
+
+import '../../../../../theme/app_colors.dart';
+import '../../../../widgets/segmented_tabs.dart';
 import '../cubit/attendance_cubit.dart';
 import '../cubit/attendance_state.dart';
+import '../widgets/attendance_visit_tile.dart';
+import 'attendance_by_date.dart';
 
-class AttendanceDetailsPage
-    extends StatefulWidget {
-
-  const AttendanceDetailsPage({
-    super.key,
-  });
+/// Owner's Attendance tab: today's check-ins, who is inside, who has left.
+class AttendanceDetailsPage extends StatefulWidget {
+  const AttendanceDetailsPage({super.key});
 
   @override
-  State<AttendanceDetailsPage>
-  createState() =>
-      _AttendanceDetailsPageState();
+  State<AttendanceDetailsPage> createState() => _AttendanceDetailsPageState();
 }
 
-class _AttendanceDetailsPageState
-    extends State<
-        AttendanceDetailsPage
-    > {
-
+class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
   int selectedTab = 0;
+  final TextEditingController searchController = TextEditingController();
+  String query = '';
 
   @override
   void initState() {
-
     super.initState();
-
-    context
-        .read<AttendanceCubit>()
-        .fetchAttendanceData();
+    context.read<AttendanceCubit>().fetchAttendanceData();
   }
 
-  String formatTime(
-      String? dateTime,
-      ) {
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
 
-    if (dateTime == null ||
-        dateTime.isEmpty) {
+  Future<void> _refresh() =>
+      context.read<AttendanceCubit>().fetchAttendanceData();
 
-      return "";
-    }
+  Future<void> _openPastDay() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now(),
+      helpText: 'Attendance for',
+    );
+    if (picked == null || !mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AttendanceByDate(selectedDate: picked)),
+    );
+  }
 
-    try {
+  List<AttendanceVisit> _sorted(List<AttendanceVisit> list) {
+    final out = [...list];
+    out.sort(
+      (a, b) => (b.checkIn ?? DateTime(0)).compareTo(a.checkIn ?? DateTime(0)),
+    );
+    return out;
+  }
 
-      final date =
-      DateTime.parse(
-        dateTime,
-      ).toLocal();
-
-      return DateFormat(
-        'hh:mm a',
-      ).format(date);
-
-    } catch (e) {
-
-      return "";
-    }
+  List<AttendanceVisit> _filter(List<AttendanceVisit> list) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return list;
+    return list
+        .where((v) => v.name.toLowerCase().contains(q) || v.phone.contains(q))
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
-
-    final size =
-        MediaQuery.of(context).size;
-
-    final bool isTablet =
-        size.width > 700;
-
     return Scaffold(
-      backgroundColor:
-      const Color(0xFFF5F7FB),
-
-      body: BlocConsumer<
-          AttendanceCubit,
-          AttendanceState
-      >(
-
-        listenWhen: (
-            previous,
-            current,
-            ) {
-
-          return current
-          is AttendanceError;
-        },
-
-        listener: (
-            context,
-            state,
-            ) {
-
-          if (state
-          is AttendanceError) {
-
+      backgroundColor: AppColors.background,
+      body: BlocConsumer<AttendanceCubit, AttendanceState>(
+        listenWhen: (_, s) => s is AttendanceError,
+        listener: (context, state) {
+          // Shown as a message only when a list is already on screen.
+          final cubit = context.read<AttendanceCubit>();
+          if (state is AttendanceError &&
+              cubit.todayAttendanceResponseModel != null) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(
-
-              SnackBar(
-                behavior:
-                SnackBarBehavior
-                    .floating,
-
-                content: Text(
-                  state.message,
-                ),
-              ),
-            );
+            ).showSnackBar(SnackBar(content: Text(state.message)));
           }
         },
+        builder: (context, state) {
+          final cubit = context.read<AttendanceCubit>();
+          final hasData = cubit.todayAttendanceResponseModel != null;
 
-        builder: (
-            context,
-            state,
-            ) {
+          final all = _sorted(
+            (cubit.todayAttendanceResponseModel?.data ?? [])
+                .map(AttendanceVisit.fromAll)
+                .toList(),
+          );
+          final inside = _sorted(
+            (cubit.todayPresentMembersResponseModel?.data ?? [])
+                .map(AttendanceVisit.fromPresent)
+                .toList(),
+          );
+          final left = _sorted(
+            (cubit.todayCheckedOutResponseModel?.data ?? [])
+                .map(AttendanceVisit.fromCheckedOut)
+                .toList(),
+          );
 
-          final cubit =
-          context.read<
-              AttendanceCubit
-          >();
+          final counts = hasData
+              ? [
+                  cubit.todayAttendanceResponseModel?.totalAttendance ??
+                      all.length,
+                  cubit.todayPresentMembersResponseModel?.totalPresent ??
+                      inside.length,
+                  cubit.todayCheckedOutResponseModel?.totalCheckedOut ??
+                      left.length,
+                ]
+              : <int?>[null, null, null];
 
-          final allData =
-              cubit
-                  .todayAttendanceResponseModel
-                  ?.data ??
-                  [];
+          final list = _filter([all, inside, left][selectedTab]);
 
-          final presentData =
-              cubit
-                  .todayPresentMembersResponseModel
-                  ?.data ??
-                  [];
-
-          final checkedOutData =
-              cubit
-                  .todayCheckedOutResponseModel
-                  ?.data ??
-                  [];
-
-          final totalAttendance =
-              cubit
-                  .todayAttendanceResponseModel
-                  ?.totalAttendance ??
-                  0;
-
-          final totalPresent =
-              cubit
-                  .todayPresentMembersResponseModel
-                  ?.totalPresent ??
-                  0;
-
-          final totalCheckedOut =
-              cubit
-                  .todayCheckedOutResponseModel
-                  ?.totalCheckedOut ??
-                  0;
-
-          dynamic currentList = [];
-
-          if (selectedTab == 0) {
-
-            currentList = allData;
-
-          } else if (
-          selectedTab == 1) {
-
-            currentList =
-                presentData;
-
+          Widget body;
+          if (!hasData && state is AttendanceError) {
+            body = _errorView(state.message);
+          } else if (!hasData) {
+            body = _loadingList();
           } else {
-
-            currentList =
-                checkedOutData;
+            body = _visitList(
+              list,
+              total: [all, inside, left][selectedTab].length,
+            );
           }
 
           return SafeArea(
             child: Center(
               child: ConstrainedBox(
-
-                constraints:
-                BoxConstraints(
-                  maxWidth:
-                  isTablet
-                      ? 700
-                      : 500,
-                ),
-
+                constraints: const BoxConstraints(maxWidth: 720),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-
-                    /// TOP CARD
                     Padding(
-                      padding:
-                      EdgeInsets.only(
-                        left:
-                        isTablet
-                            ? 24
-                            : 16,
-
-                        right:
-                        isTablet
-                            ? 24
-                            : 16,
-
-                        top:
-                        isTablet
-                            ? 24
-                            : 16,
-                      ),
-
-                      child: Container(
-
-                        padding:
-                        EdgeInsets.all(
-                          isTablet
-                              ? 28
-                              : 20,
-                        ),
-
-                        decoration:
-                        BoxDecoration(
-
-                          gradient:
-                          const LinearGradient(
-                            colors: [
-
-                              Color(
-                                0xFF7B61FF,
-                              ),
-
-                              Color(
-                                0xFF5B36F2,
-                              ),
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _header(),
+                          const SizedBox(height: 16),
+                          _searchField(),
+                          const SizedBox(height: 14),
+                          SegmentedTabs(
+                            items: [
+                              SegmentItem('All', counts[0]),
+                              SegmentItem('Inside', counts[1]),
+                              SegmentItem('Left', counts[2]),
                             ],
-
-                            begin:
-                            Alignment
-                                .topLeft,
-
-                            end:
-                            Alignment
-                                .bottomRight,
+                            selected: selectedTab,
+                            onChanged: (i) => setState(() => selectedTab = i),
                           ),
-
-                          borderRadius:
-                          BorderRadius.circular(
-                            32,
-                          ),
-
-                          boxShadow: [
-
-                            BoxShadow(
-                              color:
-                              const Color(
-                                0xFF7B61FF,
-                              ).withOpacity(
-                                .25,
-                              ),
-
-                              blurRadius:
-                              25,
-
-                              offset:
-                              const Offset(
-                                0,
-                                12,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        child: Column(
-                          children: [
-
-                            /// HEADER
-                            Row(
-                              mainAxisAlignment:
-                              MainAxisAlignment
-                                  .spaceBetween,
-
-                              children: [
-
-                                Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment
-                                      .start,
-
-                                  children: [
-
-                                    Text(
-                                      "Attendance",
-
-                                      style:
-                                      TextStyle(
-                                        color:
-                                        Colors.white,
-
-                                        fontSize:
-                                        isTablet
-                                            ? 30
-                                            : 24,
-
-                                        fontWeight:
-                                        FontWeight.w700,
-                                      ),
-                                    ),
-
-                                    const SizedBox(
-                                      height: 6,
-                                    ),
-
-                                    Text(
-                                      "Track today's member activity",
-
-                                      style:
-                                      TextStyle(
-                                        color:
-                                        Colors.white70,
-
-                                        fontSize:
-                                        isTablet
-                                            ? 16
-                                            : 13,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                Container(
-                                  height:
-                                  isTablet
-                                      ? 58
-                                      : 50,
-
-                                  width:
-                                  isTablet
-                                      ? 58
-                                      : 50,
-
-                                  decoration:
-                                  BoxDecoration(
-                                    color:
-                                    Colors.white
-                                        .withOpacity(
-                                      .15,
-                                    ),
-
-                                    borderRadius:
-                                    BorderRadius.circular(
-                                      18,
-                                    ),
-                                  ),
-
-                                  child:
-                                   IconButton(
-                                    onPressed: () async {
-
-                                      final pickedDate =
-                                      await showDatePicker(
-                                        context: context,
-                                        initialDate: DateTime.now(),
-                                        firstDate: DateTime(2024),
-                                        lastDate: DateTime.now(),
-                                      );
-
-                                      if (pickedDate != null) {
-
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                AttendanceByDate(
-                                                  selectedDate:
-                                                  pickedDate,
-                                                ),
-                                          ),
-                                        );
-                                      }
-                                    },
-
-                                    icon: const Icon(
-                                      Icons.calendar_month_rounded,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            SizedBox(
-                              height:
-                              isTablet
-                                  ? 26
-                                  : 20,
-                            ),
-
-                            /// STATS
-                            Row(
-                              children: [
-
-                                Expanded(
-                                  child:
-                                  _statCard(
-                                    title:
-                                    "All",
-
-                                    value:
-                                    totalAttendance
-                                        .toString(),
-
-                                    icon:
-                                    Icons.people_alt,
-
-                                    selected:
-                                    selectedTab ==
-                                        0,
-
-                                    onTap: () {
-
-                                      setState(() {
-
-                                        selectedTab =
-                                        0;
-                                      });
-                                    },
-                                  ),
-                                ),
-
-                                const SizedBox(
-                                  width: 12,
-                                ),
-
-                                Expanded(
-                                  child:
-                                  _statCard(
-                                    title:
-                                    "Present",
-
-                                    value:
-                                    totalPresent
-                                        .toString(),
-
-                                    icon:
-                                    Icons.login,
-
-                                    selected:
-                                    selectedTab ==
-                                        1,
-
-                                    onTap: () {
-
-                                      setState(() {
-
-                                        selectedTab =
-                                        1;
-                                      });
-                                    },
-                                  ),
-                                ),
-
-                                const SizedBox(
-                                  width: 12,
-                                ),
-
-                                Expanded(
-                                  child:
-                                  _statCard(
-                                    title:
-                                    "Checked Out",
-
-                                    value:
-                                    totalCheckedOut
-                                        .toString(),
-
-                                    icon:
-                                    Icons.logout,
-
-                                    selected:
-                                    selectedTab ==
-                                        2,
-
-                                    onTap: () {
-
-                                      setState(() {
-
-                                        selectedTab =
-                                        2;
-                                      });
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
-
-                    const SizedBox(
-                      height: 22,
-                    ),
-
-                    /// LOADING
-                    // if (state
-                    // is AttendanceLoading)
-                    //
-                    //   const Expanded(
-                    //     child: Center(
-                    //       child:
-                    //       CircularProgressIndicator(),
-                    //     ),
-                    //   )
-
-                    if (state is AttendanceLoading)
-
-                      Expanded(
-                        child: Container(
-
-                          margin: EdgeInsets.symmetric(
-                            horizontal: isTablet ? 24 : 16,
-                          ),
-
-                          padding: EdgeInsets.all(
-                            isTablet ? 24 : 18,
-                          ),
-
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-
-                            borderRadius:
-                            BorderRadius.circular(30),
-
-                            boxShadow: [
-
-                              BoxShadow(
-                                color: Colors.black.withOpacity(.04),
-                                blurRadius: 18,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
-                          ),
-
-                          child: ListView.builder(
-
-                            itemCount: 6,
-
-                            itemBuilder: (context, index) {
-
-                              return Padding(
-
-                                padding:
-                                const EdgeInsets.only(
-                                  bottom: 18,
-                                ),
-
-                                child: shimmerMemberTile(
-                                  isTablet: isTablet,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      )
-
-                    else
-
-                    /// LIST
-                      Expanded(
-                        child: Container(
-
-                          margin:
-                          EdgeInsets.symmetric(
-                            horizontal:
-                            isTablet
-                                ? 24
-                                : 16,
-                          ),
-
-                          padding:
-                          EdgeInsets.all(
-                            isTablet
-                                ? 24
-                                : 18,
-                          ),
-
-                          decoration:
-                          BoxDecoration(
-                            color:
-                            Colors.white,
-
-                            borderRadius:
-                            BorderRadius.circular(
-                              30,
-                            ),
-
-                            boxShadow: [
-
-                              BoxShadow(
-                                color:
-                                Colors.black
-                                    .withOpacity(
-                                  .04,
-                                ),
-
-                                blurRadius:
-                                18,
-
-                                offset:
-                                const Offset(
-                                  0,
-                                  8,
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          child:
-                          currentList.isEmpty
-
-                              ? const Center(
-                            child: Text(
-                              "No data found",
-                            ),
-                          )
-
-                              : ListView.builder(
-
-                            itemCount:
-                            currentList
-                                .length,
-
-                            itemBuilder: (
-                                context,
-                                index,
-                                ) {
-
-                              final member =
-                              currentList[index];
-
-                              final user =
-                                  member
-                                      .member
-                                      ?.user;
-
-                              final bool
-                              isCheckedOut =
-
-                                  selectedTab ==
-                                      2 ||
-
-                                      (selectedTab ==
-                                          0 &&
-                                          member.status ==
-                                              "checked-out");
-
-                              return Padding(
-
-                                padding:
-                                const EdgeInsets.only(
-                                  bottom:
-                                  18,
-                                ),
-
-                                child:
-                                _memberTile(
-
-                                  name:
-                                  user?.name ??
-                                      "",
-
-                                  checkIn:
-                                  member.checkInTime ??
-                                      "",
-
-                                  checkedOut:
-                                  isCheckedOut,
-
-                                  checkOutTime:
-                                  isCheckedOut
-
-                                      ? (member.checkOutTime ??
-                                      "")
-
-                                      : "",
-
-                                  source:
-                                  member.source,
-
-                                  checkOutSource:
-                                  member.checkOutSource,
-
-                                  flagged:
-                                  member.flagged == true,
-
-                                  isTablet:
-                                  isTablet,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: _refresh,
+                        child: body,
                       ),
-
-                    const SizedBox(
-                      height: 16,
                     ),
                   ],
                 ),
@@ -721,111 +176,213 @@ class _AttendanceDetailsPageState
     );
   }
 
-  Widget _statCard({
-    required String title,
-    required String value,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
+  // ---------------------------------------------------------------- header
 
-    return GestureDetector(
-
-      onTap: onTap,
-
-      child: AnimatedContainer(
-
-        duration:
-        const Duration(
-          milliseconds: 250,
-        ),
-
-        padding:
-        const EdgeInsets.symmetric(
-          vertical: 16,
-        ),
-
-        decoration:
-        BoxDecoration(
-
-          color:
-          selected
-
-              ? Colors.white
-
-              : Colors.white
-              .withOpacity(.12),
-
-          borderRadius:
-          BorderRadius.circular(
-            22,
+  Widget _header() {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Attendance',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Today, ${DateFormat('EEE d MMM').format(DateTime.now())}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
-
-        child: Column(
-          children: [
-
-            Icon(
-              icon,
-
-              color:
-              selected
-
-                  ? const Color(
-                0xFF6A42F4,
-              )
-
-                  : Colors.white,
+        OutlinedButton.icon(
+          onPressed: _openPastDay,
+          icon: const Icon(Icons.calendar_today_outlined, size: 17),
+          label: const Text(
+            'Past days',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.textPrimary,
+            backgroundColor: Colors.white,
+            side: BorderSide(color: AppColors.border.withValues(alpha: .9)),
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
+          ),
+        ),
+      ],
+    );
+  }
 
-            const SizedBox(
-              height: 10,
-            ),
-
-            Text(
-              value,
-
-              style: TextStyle(
-
-                color:
-                selected
-
-                    ? const Color(
-                  0xFF6A42F4,
-                )
-
-                    : Colors.white,
-
-                fontWeight:
-                FontWeight.w700,
-
-                fontSize: 18,
+  Widget _searchField() {
+    return TextField(
+      controller: searchController,
+      onChanged: (v) => setState(() => query = v),
+      style: const TextStyle(fontSize: 14.5),
+      decoration: InputDecoration(
+        hintText: 'Search today\'s check-ins',
+        hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
+        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.hint),
+        suffixIcon: query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear',
+                onPressed: () {
+                  searchController.clear();
+                  FocusScope.of(context).unfocus();
+                  setState(() => query = '');
+                },
+                icon: const Icon(Icons.close_rounded, size: 20),
               ),
-            ),
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: AppColors.border.withValues(alpha: .9)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+        ),
+      ),
+    );
+  }
 
-            const SizedBox(
-              height: 4,
-            ),
+  // ---------------------------------------------------------------- list
 
+  Widget _visitList(List<AttendanceVisit> list, {required int total}) {
+    if (list.isEmpty) {
+      final searching = query.trim().isNotEmpty && total > 0;
+      final (icon, title, message) = searching
+          ? (
+              Icons.search_off_rounded,
+              'No one found',
+              'Nobody named "${query.trim()}" checked in today.',
+            )
+          : switch (selectedTab) {
+              1 => (
+                Icons.meeting_room_outlined,
+                'No one is inside',
+                'Members who check in and have not left yet show here.',
+              ),
+              2 => (
+                Icons.logout_rounded,
+                'No one has left yet',
+                'Members who check out today show here.',
+              ),
+              _ => (
+                Icons.qr_code_scanner_rounded,
+                'No check-ins yet today',
+                'Members check in by scanning your gym QR, or you can mark them from their profile.',
+              ),
+            };
+      return LayoutBuilder(
+        builder: (context, c) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(
+            height: c.maxHeight,
+            child: _emptyView(icon, title, message),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
+      itemCount: list.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, i) => AttendanceVisitTile(visit: list[i]),
+    );
+  }
+
+  // ---------------------------------------------------------------- states
+
+  Widget _loadingList() {
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
+      itemCount: 7,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, _) => Shimmer.fromColors(
+        baseColor: const Color(0xFFE9EAF0),
+        highlightColor: const Color(0xFFF6F7FA),
+        child: Container(
+          height: 70,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              const CircleAvatar(radius: 22, backgroundColor: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(height: 12, width: 130, color: Colors.white),
+                    const SizedBox(height: 8),
+                    Container(height: 10, width: 170, color: Colors.white),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyView(IconData icon, String title, String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 64,
+              width: 64,
+              decoration: const BoxDecoration(
+                color: AppColors.primaryLight,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: AppColors.primary, size: 30),
+            ),
+            const SizedBox(height: 14),
             Text(
               title,
-
-              textAlign:
-              TextAlign.center,
-
-              style: TextStyle(
-
-                color:
-                selected
-
-                    ? Colors.black87
-
-                    : Colors.white70,
-
-                fontSize: 12,
-
-                fontWeight:
-                FontWeight.w600,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -834,492 +391,52 @@ class _AttendanceDetailsPageState
     );
   }
 
-  Widget _memberTile({
-
-    required String name,
-
-    required String checkIn,
-
-    required bool checkedOut,
-
-    required String checkOutTime,
-
-    required bool isTablet,
-
-    String? source,
-
-    String? checkOutSource,
-
-    bool flagged = false,
-  }) {
-
-    final formattedCheckIn =
-    formatTime(checkIn);
-
-    final formattedCheckOut =
-    formatTime(checkOutTime);
-
-    return Container(
-
-      padding: EdgeInsets.all(
-        isTablet ? 18 : 14,
-      ),
-
-      decoration: BoxDecoration(
-
-        color:
-        const Color(
-          0xFFF7F8FC,
-        ),
-
-        borderRadius:
-        BorderRadius.circular(
-          22,
-        ),
-      ),
-
-      child: Row(
-        children: [
-
-          /// AVATAR
-          Container(
-
-            height:
-            isTablet
-                ? 70
-                : 48,
-
-            width:
-            isTablet
-                ? 70
-                : 48,
-
-            decoration:
-            BoxDecoration(
-
-              gradient:
-              const LinearGradient(
-                colors: [
-
-                  Color(
-                    0xFF7B61FF,
-                  ),
-
-                  Color(
-                    0xFF5B36F2,
-                  ),
-                ],
-              ),
-
-              borderRadius:
-              BorderRadius.circular(
-                20,
-              ),
-            ),
-
-            child: Center(
-              child: Text(
-
-                name.isNotEmpty
-                    ? name[0]
-                    : "",
-
-                style: TextStyle(
-
-                  color:
-                  Colors.white,
-
-                  fontSize:
-                  isTablet
-                      ? 28
-                      : 16,
-
-                  fontWeight:
-                  FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-
-          SizedBox(
-            width:
-            isTablet
-                ? 18
-                : 14,
-          ),
-
-          /// NAME
-          Expanded(
-            child: Column(
-
-              crossAxisAlignment:
-              CrossAxisAlignment
-                  .start,
-
-              children: [
-
-                Row(
-                  children: [
-
-                    Flexible(
-                      child:
-                      Text(
-                        name,
-
-                        style: TextStyle(
-                          fontSize:
-                          isTablet
-                              ? 20
-                              : 12,
-
-                          fontWeight:
-                          FontWeight.w700,
-                        ),
-                      ),
-                    ),
-
-                    AttendanceSourceBadge(
-                      source: source,
-                      checkOutSource: checkOutSource,
-                      flagged: flagged,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(
-                  height: 6,
-                ),
-
-                Row(
-                  children: [
-
-                    Icon(
-                      Icons
-                          .access_time_rounded,
-
-                      size: 14,
-
-                      color:
-                      Colors
-                          .grey
-                          .shade600,
-                    ),
-
-                    const SizedBox(
-                      width: 5,
-                    ),
-
-                    Text(
-
-                      "Check-in $formattedCheckIn",
-
-                      style:
-                      TextStyle(
-
-                        color:
-                        Colors.grey
-                            .shade700,
-
-                        fontWeight:
-                        FontWeight.w500,
-
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          /// STATUS
-          checkedOut
-
-              ? Container(
-
-            padding:
-            const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 10,
-            ),
-
-            decoration:
-            BoxDecoration(
-
-              color:
-              const Color(
-                0xFFFFF0EE,
-              ),
-
-              borderRadius:
-              BorderRadius.circular(
-                10,
-              ),
-            ),
-
-            child: Column(
-              children: [
-
-                const Text(
-                  "Checked Out",
-
-                  style:
-                  TextStyle(
-
-                    color:
-                    Color(
-                      0xFFE74C3C,
-                    ),
-
-                    fontSize: 8,
-
-                    fontWeight:
-                    FontWeight.w700,
-                  ),
-                ),
-
-                const SizedBox(
-                  height: 4,
-                ),
-
-                Text(
-
-                  formattedCheckOut,
-
-                  style:
-                  const TextStyle(
-
-                    color:
-                    Color(
-                      0xFFE74C3C,
-                    ),
-
-                    fontWeight:
-                    FontWeight.w700,
-
-                    fontSize: 8,
-                  ),
-                ),
-              ],
-            ),
-          )
-
-              : Container(
-
-            padding:
-            const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 12,
-            ),
-
-            decoration:
-            BoxDecoration(
-
-              color:
-              const Color(
-                0xFFE9FFF0,
-              ),
-
-              borderRadius:
-              BorderRadius.circular(
-                16,
-              ),
-            ),
-
-            child: Row(
-              children: const [
-
-                Icon(
-                  Icons.circle,
-
-                  color:
-                  Color(
-                    0xFF21C16B,
-                  ),
-
-                  size: 10,
-                ),
-
-                SizedBox(
-                  width: 6,
-                ),
-
-                Text(
-                  "IN",
-
-                  style:
-                  TextStyle(
-
-                    color:
-                    Color(
-                      0xFF21C16B,
-                    ),
-
-                    fontWeight:
-                    FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-
-  Widget shimmerMemberTile({
-    required bool isTablet,
-  }) {
-
-    return Shimmer.fromColors(
-
-      baseColor: Colors.grey.shade300,
-      highlightColor: Colors.grey.shade100,
-
-      child: Container(
-
-        padding: EdgeInsets.all(
-          isTablet ? 18 : 14,
-        ),
-
-        decoration: BoxDecoration(
-
-          color:
-          const Color(
-            0xFFF7F8FC,
-          ),
-
-          borderRadius:
-          BorderRadius.circular(
-            22,
-          ),
-        ),
-
-        child: Row(
-          children: [
-
-            /// AVATAR
-            Container(
-
-              height:
-              isTablet
-                  ? 70
-                  : 48,
-
-              width:
-              isTablet
-                  ? 70
-                  : 48,
-
-              decoration:
-              BoxDecoration(
-
-                color: Colors.white,
-
-                borderRadius:
-                BorderRadius.circular(
-                  20,
-                ),
-              ),
-            ),
-
-            SizedBox(
-              width:
-              isTablet
-                  ? 18
-                  : 14,
-            ),
-
-            /// NAME + TIME
-            Expanded(
+  Widget _errorView(String message) {
+    return LayoutBuilder(
+      builder: (context, c) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: c.maxHeight,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
               child: Column(
-
-                crossAxisAlignment:
-                CrossAxisAlignment
-                    .start,
-
+                mainAxisSize: MainAxisSize.min,
                 children: [
-
-                  Container(
-
-                    height:
-                    isTablet
-                        ? 18
-                        : 14,
-
-                    width:
-                    isTablet
-                        ? 180
-                        : 120,
-
-                    decoration:
-                    BoxDecoration(
-
-                      color: Colors.white,
-
-                      borderRadius:
-                      BorderRadius.circular(
-                        8,
-                      ),
+                  const Icon(
+                    Icons.cloud_off_rounded,
+                    size: 44,
+                    color: AppColors.hint,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Could not load attendance',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-
-                  const SizedBox(
-                    height: 12,
-                  ),
-
-                  Container(
-
-                    height: 10,
-
-                    width:
-                    isTablet
-                        ? 120
-                        : 90,
-
-                    decoration:
-                    BoxDecoration(
-
-                      color: Colors.white,
-
-                      borderRadius:
-                      BorderRadius.circular(
-                        8,
-                      ),
+                  const SizedBox(height: 6),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: _refresh,
+                    child: const Text('Retry'),
                   ),
                 ],
               ),
             ),
-
-            /// STATUS
-            Container(
-
-              height: 40,
-
-              width:
-              isTablet
-                  ? 90
-                  : 70,
-
-              decoration:
-              BoxDecoration(
-
-                color: Colors.white,
-
-                borderRadius:
-                BorderRadius.circular(
-                  14,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
-
-
 }

@@ -63,8 +63,8 @@ class GymPlan {
       owner: json['owner'] as String?,
       gym: json['gym'] as String?,
       planName: json['planName'] as String?,
-      durationInMonths: json['durationInMonths'] as int?,
-      price: json['price'] as int?,
+      durationInMonths: (json['durationInMonths'] as num?)?.toInt(),
+      price: (json['price'] as num?)?.round(), // never crash on a decimal
       description: json['description'] as String?,
       isActive: json['isActive'] as bool?,
       createdAt: json['createdAt'] != null

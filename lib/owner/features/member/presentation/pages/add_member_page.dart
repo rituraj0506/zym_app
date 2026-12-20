@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'package:cached_network_image/cached_network_image.dart';
+// PHOTO (disabled, see PHOTOS.md): import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../../theme/app_colors.dart';
-import '../../../../../utils/image_helper.dart';
+// PHOTO (disabled, see PHOTOS.md): import '../../../../../utils/image_helper.dart';
 import '../../../../models/gym_plan_response.dart';
 import '../../../plan/presentation/cubit/plan_cubit.dart';
 import '../../../plan/presentation/cubit/plan_state.dart';
@@ -65,6 +65,7 @@ class _AddMemberPageState
   TextEditingController();
 
   /// IMAGE
+  // PHOTO (disabled, see PHOTOS.md): photo upload is off; always null.
   File? profileImage;
 
   /// PLAN
@@ -145,6 +146,7 @@ class _AddMemberPageState
     return diff.inHours <= 24;
   }
 
+/* PHOTO (disabled, see PHOTOS.md)
   /// PICK IMAGE (CROP & COMPRESS <= 200KB)
   Future<void> pickImage() async {
     final source = await ImageHelper.showImageSourceDialog(context);
@@ -162,6 +164,7 @@ class _AddMemberPageState
       });
     }
   }
+*/
 
   @override
   Widget build(BuildContext context) {
@@ -172,10 +175,12 @@ class _AddMemberPageState
     double h(double value) =>
         size.height * (value / 844);
 
+/* PHOTO (disabled, see PHOTOS.md)
     final String? existingPhoto = widget.member?.profilePhoto;
     final bool hasPhoto = existingPhoto != null &&
         existingPhoto.trim().isNotEmpty &&
         existingPhoto.startsWith("http");
+*/
 
     return MultiBlocListener(
       listeners: [
@@ -254,6 +259,7 @@ class _AddMemberPageState
 
               child: Column(
                 children: [
+/* PHOTO (disabled, see PHOTOS.md)
                   /// PROFILE IMAGE
                   Center(
                     child: Stack(
@@ -349,6 +355,7 @@ class _AddMemberPageState
                   ),
 
                   SizedBox(height: h(30)),
+*/
 
                   /// NO PLANS WARNING BANNER
                   BlocBuilder<PlanCubit, PlanState>(

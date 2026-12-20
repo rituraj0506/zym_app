@@ -1,977 +1,221 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zymmanagement/theme/app_colors.dart';
+import 'package:intl/intl.dart';
+import 'package:shimmer/shimmer.dart';
+
+import '../../../../../theme/app_colors.dart';
 import '../../../../models/gym_plan_response.dart';
 import '../cubit/plan_cubit.dart';
 import '../cubit/plan_state.dart';
 import 'add_plan__page.dart';
 
+final _rupees = NumberFormat.currency(
+  locale: 'en_IN',
+  symbol: '\u20B9',
+  decimalDigits: 0,
+);
+
+/// "1 month", "3 months".
+String monthsLabel(int? months) {
+  final m = months ?? 1;
+  return m == 1 ? '1 month' : '$m months';
+}
+
+/// "₹1,333 / month" for plans longer than a month; null otherwise.
+String? perMonthLabel(int? price, int? months) {
+  final m = months ?? 1;
+  if (m <= 1 || price == null || price <= 0) return null;
+  return '${_rupees.format((price / m).round())} / month';
+}
+
+/// The gym's membership plans: add, edit and stop offering a plan.
 class PlanDetailsPage extends StatefulWidget {
   const PlanDetailsPage({super.key});
 
   @override
-  State<PlanDetailsPage> createState() =>
-      _PlanDetailsPageState();
+  State<PlanDetailsPage> createState() => _PlanDetailsPageState();
 }
 
-class _PlanDetailsPageState
-    extends State<PlanDetailsPage> {
-
-  List<GymPlan> plans = [];
+class _PlanDetailsPageState extends State<PlanDetailsPage> {
+  /// The last loaded list, kept on screen while the cubit is busy with
+  /// something else (saving, disabling, another page loading plans).
+  List<GymPlan>? _plans;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-
+    final s = context.read<PlanCubit>().state;
+    if (s is PlanDetailsLoaded) _plans = _active(s);
     context.read<PlanCubit>().getAllPlans();
   }
 
-  Color getCardColor(int index) {
-
-    final colors = [
-      const Color(0xFF8B5CF6),
-      const Color(0xFF3B82F6),
-      const Color(0xFF10B981),
-      const Color(0xFFF59E0B),
-    ];
-
-    return colors[index % colors.length];
+  List<GymPlan> _active(PlanDetailsLoaded s) {
+    final list = (s.plans.data ?? []).where((p) => p.isActive != false).toList()
+      ..sort(
+        (a, b) => (a.durationInMonths ?? 0).compareTo(b.durationInMonths ?? 0),
+      );
+    return list;
   }
+
+  Future<void> _reload() => context.read<PlanCubit>().getAllPlans();
+
+  Future<void> _openForm([GymPlan? plan]) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AddPlanPage(plan: plan)),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _confirmDisable(GymPlan plan) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Stop offering "${plan.planName ?? 'this plan'}"?'),
+        content: const Text(
+          'It will no longer show when you add or renew members. Members already on '
+          'this plan keep their end dates. This cannot be undone; you can create '
+          'a new plan later.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+            child: const Text('Stop offering'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) {
+      context.read<PlanCubit>().disablePlan(id: plan.id ?? '');
+    }
+  }
+
+  String _clean(String m) =>
+      m.startsWith('Exception:') ? m.substring(10).trim() : m;
 
   @override
   Widget build(BuildContext context) {
-
-    final width =
-        MediaQuery.of(context).size.width;
-
-    final bool isTablet = width >= 700;
-
     return BlocConsumer<PlanCubit, PlanState>(
-
       listener: (context, state) {
-
-        /// LOAD DATA
         if (state is PlanDetailsLoaded) {
-
-          plans = state.plans.data ?? [];
+          setState(() {
+            _plans = _active(state);
+            _error = null;
+          });
         }
-
-        /// DISABLE SUCCESS
+        if (state is PlanDetailsError)
+          setState(() => _error = _clean(state.message));
         if (state is PlanDisableSuccess) {
-
-          ScaffoldMessenger.of(context)
-              .hideCurrentSnackBar();
-
-          ScaffoldMessenger.of(context)
-              .showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-            ),
-          );
-
-          context
-              .read<PlanCubit>()
-              .getAllPlans();
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(state.message)));
         }
-
-        /// DISABLE ERROR
         if (state is PlanDisableError) {
-
-          ScaffoldMessenger.of(context)
-              .hideCurrentSnackBar();
-
-          ScaffoldMessenger.of(context)
-              .showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-            ),
-          );
-        }
-
-        /// DETAILS ERROR
-        if (state is PlanDetailsError) {
-
-          ScaffoldMessenger.of(context)
-              .hideCurrentSnackBar();
-
-          ScaffoldMessenger.of(context)
-              .showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_clean(state.message))));
         }
       },
-
       builder: (context, state) {
+        // Read the list from the state too: a load that finishes before this
+        // page listens must still show.
+        if (state is PlanDetailsLoaded) _plans = _active(state);
+        if (state is PlanDetailsError) _error = _clean(state.message);
+        final plans = _plans;
+        final busy = state is PlanDisableLoading;
 
-        final isLoading =
-        state is PlanDetailsLoading;
-
-        final isActionLoading =
-        state is PlanDisableLoading;
+        Widget body;
+        if (plans == null && _error != null) {
+          body = _message(
+            icon: Icons.cloud_off_rounded,
+            title: 'Could not load plans',
+            text: _error!,
+            action: ('Retry', _reload),
+          );
+        } else if (plans == null) {
+          body = _loading();
+        } else if (plans.isEmpty) {
+          body = _message(
+            icon: Icons.card_membership_outlined,
+            title: 'No plans yet',
+            text:
+                'Create plans like "1 Month" or "Quarterly". You pick one when adding or renewing a member.',
+            action: ('Create a plan', () => _openForm()),
+          );
+        } else {
+          body = ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 100),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+                child: Text(
+                  '${plans.length} active ${plans.length == 1 ? 'plan' : 'plans'}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              for (final p in plans)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _planCard(p),
+                ),
+            ],
+          );
+        }
 
         return Scaffold(
-          backgroundColor:
-          const Color(0xFFF5F6FA),
-
-          floatingActionButton:
-          FloatingActionButton.extended(
-
-            backgroundColor:
-            AppColors.primary,
-
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            backgroundColor: AppColors.background,
+            surfaceTintColor: Colors.transparent,
             elevation: 0,
-
-            onPressed: () async {
-
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                  const AddPlanPage(),
-                ),
-              );
-
-              if (mounted) {
-
-                context
-                    .read<PlanCubit>()
-                    .getAllPlans();
-              }
-            },
-
-            icon: const Icon(
-              Icons.add,
-              color: Colors.white,
-            ),
-
-            label: const Text(
-              "Add Plan",
-
+            titleSpacing: Navigator.of(context).canPop() ? 0 : 18,
+            title: const Text(
+              'Plans',
               style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
               ),
             ),
+            bottom: busy
+                ? const PreferredSize(
+                    preferredSize: Size.fromHeight(2),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  )
+                : null,
           ),
-
-          body: SafeArea(
-            child: RefreshIndicator(
-
-              color: AppColors.primary,
-
-              onRefresh: () async {
-
-                context
-                    .read<PlanCubit>()
-                    .getAllPlans();
-              },
-
-              child: SingleChildScrollView(
-
-                physics:
-                const AlwaysScrollableScrollPhysics(),
-
-                padding: EdgeInsets.symmetric(
-                  horizontal:
-                  isTablet ? 28 : 18,
-                  vertical:
-                  isTablet ? 24 : 18,
-                ),
-
-                child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
-
-                  children: [
-
-                    /// HEADER
-                    Row(
-                      children: [
-
-                        Container(
-                          height:
-                          isTablet ? 54 : 48,
-
-                          width:
-                          isTablet ? 54 : 48,
-
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-
-                            borderRadius:
-                            BorderRadius.circular(
-                                16),
-
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors
-                                    .primary
-                                    .withOpacity(.08),
-
-                                blurRadius: 22,
-
-                                offset:
-                                const Offset(
-                                    0, 8),
-                              ),
-                            ],
-                          ),
-
-                          child: IconButton(
-                            onPressed: () {
-                              Navigator.pop(
-                                  context);
-                            },
-
-                            icon: const Icon(
-                              Icons
-                                  .arrow_back_ios_new,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-
-                        SizedBox(
-                          width:
-                          isTablet
-                              ? 18
-                              : 14,
-                        ),
-
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment:
-                            CrossAxisAlignment
-                                .start,
-
-                            children: [
-
-                              Text(
-                                "Plan Management",
-
-                                style: TextStyle(
-                                  fontSize:
-                                  isTablet
-                                      ? 26
-                                      : 21,
-
-                                  fontWeight:
-                                  FontWeight.w700,
-
-                                  color: AppColors
-                                      .textPrimary,
-                                ),
-                              ),
-
-                              const SizedBox(
-                                  height: 4),
-
-                              Text(
-                                "Manage gym membership plans",
-
-                                style: TextStyle(
-                                  fontSize:
-                                  isTablet
-                                      ? 15
-                                      : 13,
-
-                                  color: AppColors
-                                      .textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet ? 34 : 28,
-                    ),
-
-                    /// SUMMARY CARD
-                    Container(
-                      width: double.infinity,
-
-                      padding: EdgeInsets.all(
-                        isTablet ? 28 : 22,
-                      ),
-
-                      decoration: BoxDecoration(
-
-                        borderRadius:
-                        BorderRadius.circular(
-                            30),
-
-                        gradient:
-                        const LinearGradient(
-
-                          begin:
-                          Alignment.topLeft,
-
-                          end:
-                          Alignment.bottomRight,
-
-                          colors: [
-                            Color(0xFF8B5CF6),
-                            Color(0xFF6D28D9),
-                          ],
-                        ),
-
-                        boxShadow: [
-
-                          BoxShadow(
-                            color: AppColors
-                                .primary
-                                .withOpacity(.28),
-
-                            blurRadius: 30,
-
-                            offset:
-                            const Offset(
-                                0, 12),
-                          ),
-                        ],
-                      ),
-
-                      child: Column(
-                        crossAxisAlignment:
-                        CrossAxisAlignment.start,
-
-                        children: [
-
-                          Text(
-                            "Total Plans",
-
-                            style: TextStyle(
-                              color: Colors.white
-                                  .withOpacity(.9),
-
-                              fontSize:
-                              isTablet
-                                  ? 16
-                                  : 13,
-
-                              fontWeight:
-                              FontWeight.w500,
-                            ),
-                          ),
-
-                          SizedBox(
-                            height:
-                            isTablet
-                                ? 16
-                                : 10,
-                          ),
-
-                          Text(
-                            "${plans.length}",
-
-                            style: TextStyle(
-                              color: Colors.white,
-
-                              fontSize:
-                              isTablet
-                                  ? 42
-                                  : 34,
-
-                              fontWeight:
-                              FontWeight.w700,
-                            ),
-                          ),
-
-                          SizedBox(
-                            height:
-                            isTablet
-                                ? 22
-                                : 18,
-                          ),
-
-                          Row(
-                            children: [
-
-                              Expanded(
-                                child: summaryItem(
-                                  title: "Plans",
-                                  value:
-                                  "${plans.length}",
-                                ),
-                              ),
-
-                              Expanded(
-                                child: summaryItem(
-                                  title: "Active",
-                                  value:
-                                  "${plans.where((e) => e.isActive == true).length}",
-                                ),
-                              ),
-
-                              Expanded(
-                                child: summaryItem(
-                                  title: "Inactive",
-                                  value:
-                                  "${plans.where((e) => e.isActive == false).length}",
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet ? 34 : 28,
-                    ),
-
-                    /// SECTION TITLE
-                    Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment
-                          .spaceBetween,
-
-                      children: [
-
-                        Text(
-                          "All Plans",
-
-                          style: TextStyle(
-                            fontSize:
-                            isTablet
-                                ? 24
-                                : 20,
-
-                            fontWeight:
-                            FontWeight.w700,
-
-                            color: AppColors
-                                .textPrimary,
-                          ),
-                        ),
-
-                        Container(
-                          padding:
-                          const EdgeInsets
-                              .symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-
-                          decoration:
-                          BoxDecoration(
-                            color: AppColors
-                                .primary
-                                .withOpacity(.08),
-
-                            borderRadius:
-                            BorderRadius
-                                .circular(30),
-                          ),
-
-                          child: Text(
-                            "${plans.length} Plans",
-
-                            style:
-                            const TextStyle(
-                              color:
-                              AppColors
-                                  .primary,
-
-                              fontWeight:
-                              FontWeight
-                                  .w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    SizedBox(
-                      height:
-                      isTablet ? 24 : 18,
-                    ),
-
-                    /// LOADING
-                    if (isLoading)
-                      const Padding(
-                        padding:
-                        EdgeInsets.only(
-                            top: 100),
-                        child: Center(
-                          child:
-                          CircularProgressIndicator(),
-                        ),
-                      ),
-
-                    /// NO DATA
-                    if (!isLoading &&
-                        plans.isEmpty)
-                      Container(
-
-                        width: double.infinity,
-
-                        padding:
-                        const EdgeInsets.all(
-                            30),
-
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-
-                          borderRadius:
-                          BorderRadius.circular(
-                              28),
-                        ),
-
-                        child: Column(
-                          children: [
-
-                            Icon(
-                              Icons
-                                  .inventory_2_outlined,
-
-                              size: 80,
-
-                              color: AppColors
-                                  .primary
-                                  .withOpacity(.5),
-                            ),
-
-                            const SizedBox(
-                                height: 18),
-
-                            const Text(
-                              "No Plans Found",
-
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight:
-                                FontWeight
-                                    .bold,
-                              ),
-                            ),
-
-                            const SizedBox(
-                                height: 10),
-
-                            const Text(
-                              "Add your first gym membership plan",
-
-                              textAlign:
-                              TextAlign.center,
-
-                              style: TextStyle(
-                                color: AppColors
-                                    .textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    /// PLAN LIST
-                    if (!isLoading &&
-                        plans.isNotEmpty)
-                      ListView.builder(
-
-                        shrinkWrap: true,
-
-                        physics:
-                        const NeverScrollableScrollPhysics(),
-
-                        itemCount: plans.length,
-
-                        itemBuilder:
-                            (context, index) {
-
-                          final plan =
-                          plans[index];
-
-                          final color =
-                          getCardColor(index);
-
-                          return Container(
-
-                            margin:
-                            const EdgeInsets.only(
-                              bottom: 18,
-                            ),
-
-                            padding:
-                            EdgeInsets.all(
-                              isTablet
-                                  ? 22
-                                  : 18,
-                            ),
-
-                            decoration:
-                            BoxDecoration(
-
-                              color:
-                              Colors.white,
-
-                              borderRadius:
-                              BorderRadius
-                                  .circular(
-                                  26),
-
-                              border:
-                              Border.all(
-                                color:
-                                const Color(
-                                    0xFFF0F0F5),
-                              ),
-
-                              boxShadow: [
-                                BoxShadow(
-                                  color:
-                                  AppColors
-                                      .primary
-                                      .withOpacity(
-                                      .06),
-
-                                  blurRadius:
-                                  24,
-
-                                  offset:
-                                  const Offset(
-                                      0,
-                                      10),
-                                ),
-                              ],
-                            ),
-
-                            child: Row(
-                              children: [
-
-                                Container(
-                                  width: 6,
-
-                                  height:
-                                  isTablet
-                                      ? 120
-                                      : 105,
-
-                                  decoration:
-                                  BoxDecoration(
-                                    color:
-                                    color,
-
-                                    borderRadius:
-                                    BorderRadius.circular(
-                                        20),
-                                  ),
-                                ),
-
-                                SizedBox(
-                                  width:
-                                  isTablet
-                                      ? 20
-                                      : 16,
-                                ),
-
-                                Expanded(
-                                  child: Column(
-
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment
-                                        .start,
-
-                                    children: [
-
-                                      Row(
-                                        children: [
-
-                                          Expanded(
-                                            child:
-                                            Text(
-                                              plan.planName ?? "",
-
-                                              maxLines:
-                                              1,
-
-                                              overflow:
-                                              TextOverflow
-                                                  .ellipsis,
-
-                                              style:
-                                              TextStyle(
-                                                fontSize:
-                                                isTablet
-                                                    ? 22
-                                                    : 18,
-
-                                                fontWeight:
-                                                FontWeight.bold,
-
-                                                color:
-                                                AppColors.textPrimary,
-                                              ),
-                                            ),
-                                          ),
-
-                                          PopupMenuButton(
-
-                                            onSelected: (value) async {
-
-                                              if (value == "disable") {
-
-                                                if (plan.isActive == true) {
-
-                                                  confirmDisable(
-                                                    plan.id ?? "",
-                                                    plan.planName ?? "",
-                                                  );
-                                                }
-                                              }
-
-                                              if (value == "edit") {
-
-                                                await Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (_) => AddPlanPage(
-                                                      plan: plan,
-                                                    ),
-                                                  ),
-                                                );
-
-                                                if (mounted) {
-
-                                                  context
-                                                      .read<PlanCubit>()
-                                                      .getAllPlans();
-                                                }
-                                              }
-                                            },
-
-                                            itemBuilder:
-                                                (context) =>
-                                            [
-
-                                              const PopupMenuItem(
-                                                value:
-                                                "edit",
-
-                                                child:
-                                                Text(
-                                                  "Edit Plan",
-                                                ),
-                                              ),
-
-                                              PopupMenuItem(
-                                                value:
-                                                "disable",
-
-                                                enabled:
-                                                plan.isActive == true,
-
-                                                child:
-                                                Text(
-                                                  plan.isActive == true
-                                                      ? "Disable Plan"
-                                                      : "Already Disabled",
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-
-                                      SizedBox(
-                                        height:
-                                        isTablet
-                                            ? 12
-                                            : 8,
-                                      ),
-
-                                      Text(
-                                        "${plan.durationInMonths ?? 0} Month Duration",
-
-                                        style:
-                                        TextStyle(
-                                          fontSize:
-                                          isTablet
-                                              ? 15
-                                              : 13,
-
-                                          color:
-                                          AppColors
-                                              .textSecondary,
-                                        ),
-                                      ),
-
-                                      if (plan.description !=
-                                          null)
-                                        Padding(
-                                          padding:
-                                          const EdgeInsets.only(
-                                            top: 8,
-                                          ),
-
-                                          child:
-                                          Text(
-                                            plan.description ?? "",
-
-                                            maxLines:
-                                            2,
-
-                                            overflow:
-                                            TextOverflow
-                                                .ellipsis,
-
-                                            style:
-                                            TextStyle(
-                                              fontSize:
-                                              isTablet
-                                                  ? 14
-                                                  : 12,
-
-                                              color:
-                                              AppColors
-                                                  .textSecondary,
-                                            ),
-                                          ),
-                                        ),
-
-                                      SizedBox(
-                                        height:
-                                        isTablet
-                                            ? 16
-                                            : 12,
-                                      ),
-
-                                      Container(
-                                        padding:
-                                        const EdgeInsets
-                                            .symmetric(
-                                          horizontal:
-                                          12,
-                                          vertical: 6,
-                                        ),
-
-                                        decoration:
-                                        BoxDecoration(
-
-                                          color:
-                                          plan.isActive == true
-                                              ? const Color(
-                                              0xFFEAFBF1)
-                                              : const Color(
-                                              0xFFFFF4E5),
-
-                                          borderRadius:
-                                          BorderRadius
-                                              .circular(
-                                              30),
-                                        ),
-
-                                        child: Text(
-
-                                          plan.isActive == true
-                                              ? "Active"
-                                              : "Inactive",
-
-                                          style:
-                                          TextStyle(
-                                            color:
-                                            plan.isActive == true
-                                                ? const Color(
-                                                0xFF22C55E)
-                                                : Colors.orange,
-
-                                            fontWeight:
-                                            FontWeight
-                                                .w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                SizedBox(
-                                  width:
-                                  isTablet
-                                      ? 20
-                                      : 14,
-                                ),
-
-                                Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment
-                                      .end,
-
-                                  children: [
-
-                                    Text(
-                                      "₹${plan.price ?? 0}",
-
-                                      style:
-                                      TextStyle(
-                                        fontSize:
-                                        isTablet
-                                            ? 28
-                                            : 22,
-
-                                        fontWeight:
-                                        FontWeight
-                                            .w700,
-
-                                        color:
-                                        AppColors
-                                            .textPrimary,
-                                      ),
-                                    ),
-
-                                    const SizedBox(
-                                        height: 6),
-
-                                    Text(
-                                      "/ plan",
-
-                                      style:
-                                      TextStyle(
-                                        fontSize:
-                                        isTablet
-                                            ? 13
-                                            : 11,
-
-                                        color:
-                                        AppColors
-                                            .textSecondary,
-                                      ),
-                                    ),
-
-                                    if (isActionLoading)
-                                      const Padding(
-                                        padding:
-                                        EdgeInsets.only(
-                                            top: 10),
-                                        child:
-                                        SizedBox(
-                                          height: 18,
-                                          width: 18,
-                                          child:
-                                          CircularProgressIndicator(
-                                            strokeWidth:
-                                            2,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-
-                    const SizedBox(height: 120),
-                  ],
-                ),
+          floatingActionButton: (plans?.isNotEmpty ?? false)
+              ? FloatingActionButton.extended(
+                  onPressed: () => _openForm(),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text(
+                    'Add plan',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                )
+              : null,
+          body: RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: _reload,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: body,
               ),
             ),
           ),
@@ -980,103 +224,238 @@ class _PlanDetailsPageState
     );
   }
 
-  Widget summaryItem({
-    required String title,
-    required String value,
-  }) {
+  Widget _planCard(GymPlan p) {
+    final perMonth = perMonthLabel(p.price, p.durationInMonths);
+    final description = (p.description ?? '').trim();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border.withValues(alpha: .7)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 44,
+            width: 44,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${p.durationInMonths ?? 1}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    height: 1,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  (p.durationInMonths ?? 1) == 1 ? 'MONTH' : 'MONTHS',
+                  style: const TextStyle(
+                    fontSize: 8,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .4,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p.planName ?? 'Plan',
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: _rupees.format(p.price ?? 0),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      TextSpan(
+                        text: '  for ${monthsLabel(p.durationInMonths)}',
+                      ),
+                    ],
+                  ),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                if (perMonth != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    perMonth,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF16A34A),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
+            onSelected: (v) {
+              if (v == 'edit') _openForm(p);
+              if (v == 'disable') _confirmDisable(p);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'edit',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.edit_outlined),
+                  title: Text('Edit plan'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'disable',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.block_rounded, color: Color(0xFFDC2626)),
+                  title: Text(
+                    'Stop offering',
+                    style: TextStyle(color: Color(0xFFDC2626)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-    return Column(
+  Widget _loading() {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
       children: [
-
-        Text(
-          value,
-
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
+        for (var i = 0; i < 4; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Shimmer.fromColors(
+              baseColor: const Color(0xFFE9EAF0),
+              highlightColor: const Color(0xFFF6F7FA),
+              child: Container(
+                height: 76,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
           ),
-        ),
-
-        const SizedBox(height: 6),
-
-        Text(
-          title,
-
-          style: TextStyle(
-            color:
-            Colors.white.withOpacity(.9),
-
-            fontSize: 12,
-          ),
-        ),
       ],
     );
   }
 
-  void confirmDisable(
-      String id,
-      String name,
-      ) {
-
-    showDialog(
-      context: context,
-
-      builder: (context) {
-
-        return AlertDialog(
-
-          shape: RoundedRectangleBorder(
-            borderRadius:
-            BorderRadius.circular(20),
-          ),
-
-          title: const Text(
-            "Disable Plan",
-          ),
-
-          content: Text(
-            "Are you sure you want to disable \"$name\" ?",
-          ),
-
-          actions: [
-
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-
-              child: const Text(
-                "Cancel",
+  Widget _message({
+    required IconData icon,
+    required String title,
+    required String text,
+    required (String, VoidCallback) action,
+  }) {
+    return LayoutBuilder(
+      builder: (context, c) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: c.maxHeight,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(32, 0, 32, 60),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    height: 64,
+                    width: 64,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryLight,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: AppColors.primary, size: 30),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: action.$2,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      action.$1,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
               ),
             ),
-
-            ElevatedButton(
-              onPressed: () {
-
-                Navigator.pop(context);
-
-                context
-                    .read<PlanCubit>()
-                    .disablePlan(id: id);
-              },
-
-              style:
-              ElevatedButton.styleFrom(
-                backgroundColor:
-                Colors.red,
-              ),
-
-              child: const Text(
-                "Disable",
-                style: TextStyle(
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+          ),
+        ),
+      ),
     );
   }
 }

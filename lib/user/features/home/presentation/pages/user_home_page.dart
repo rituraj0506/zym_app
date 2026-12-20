@@ -11,6 +11,7 @@ import 'package:zymmanagement/user/model/user_dashboard_response.dart';
 import '../cubit/user_dashboard_cubit.dart';
 import '../cubit/user_dashboard_state.dart';
 import '../../../selfscan/presentation/widgets/self_scan_button.dart';
+import 'package:zymmanagement/utils/photo_config.dart'; // PHOTO: off for now
 
 class UserHomePage extends StatefulWidget {
   const UserHomePage({super.key});
@@ -238,7 +239,7 @@ class _UserHomePageState extends State<UserHomePage> {
     final String name = member?.name?.trim() ?? "Member";
     final String firstName = name.split(" ").first;
     final String photo = member?.profilePhoto ?? "";
-    final bool hasPhoto = photo.trim().isNotEmpty && photo.startsWith("http");
+    final bool hasPhoto = showPhoto(photo);
 
     String initials = "M";
     if (name.isNotEmpty) {
@@ -1075,7 +1076,7 @@ class _UserHomePageState extends State<UserHomePage> {
             /// 3. WORKOUT ROUTINE
             _quickActionCard(
               title: "Workout Split",
-              subtitle: "Training routine",
+              subtitle: "Coming soon", // not built yet (C-B4)
               icon: Icons.fitness_center_rounded,
               color: const Color(0xFF0284C7),
               bgColor: const Color(0xFFF0F9FF),
@@ -1086,7 +1087,7 @@ class _UserHomePageState extends State<UserHomePage> {
                   icon: Icons.fitness_center_rounded,
                   color: const Color(0xFF0284C7),
                   description:
-                      "Track your exercises, sets, reps and personal records. Your gym trainer can assign workout splits tailored to your goals.",
+                      "Coming soon: track your exercises, sets, reps and personal records, and follow workout splits from your gym. This feature arrives in a future update.",
                 );
               },
             ),
@@ -1094,7 +1095,7 @@ class _UserHomePageState extends State<UserHomePage> {
             /// 4. NUTRITION & DIET
             _quickActionCard(
               title: "Diet Plan",
-              subtitle: "Nutrition guide",
+              subtitle: "Coming soon", // not built yet (C-B4)
               icon: Icons.restaurant_rounded,
               color: const Color(0xFFD97706),
               bgColor: const Color(0xFFFFFBEB),
@@ -1105,7 +1106,7 @@ class _UserHomePageState extends State<UserHomePage> {
                   icon: Icons.restaurant_rounded,
                   color: const Color(0xFFD97706),
                   description:
-                      "Stay disciplined with calorie and macro targets. Ensure adequate daily protein intake for optimal muscle recovery.",
+                      "Coming soon: daily calorie and protein targets and a diet plan from your gym. This feature arrives in a future update.",
                 );
               },
             ),

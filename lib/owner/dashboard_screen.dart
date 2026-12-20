@@ -16,6 +16,16 @@ class DashboardScreen extends StatefulWidget {
     this.initialIndex = 0,
   });
 
+  /// Switches the bottom tab of the nearest DashboardScreen
+  /// (0 home, 1 members, 2 attendance, 3 profile). Returns false when the
+  /// caller is not inside one.
+  static bool switchTab(BuildContext context, int index) {
+    final state = context.findAncestorStateOfType<_DashboardScreenState>();
+    if (state == null) return false;
+    state.onTabTapped(index);
+    return true;
+  }
+
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }

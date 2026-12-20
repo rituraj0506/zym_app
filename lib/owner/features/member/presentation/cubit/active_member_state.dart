@@ -35,9 +35,13 @@ class ActiveMemberLoaded
 
   final bool hasMore;
 
+  /// Count from the server's pagination; null if unknown.
+  final int? total;
+
   const ActiveMemberLoaded({
     required this.members,
     required this.hasMore,
+    this.total,
   });
 }
 

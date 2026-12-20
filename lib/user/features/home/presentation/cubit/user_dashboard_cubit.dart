@@ -99,6 +99,9 @@ class UserDashboardCubit
     }
   }
 
+  /// FORGET THE SIGNED-OUT MEMBER'S DASHBOARD (logout)
+  void reset() => emit(UserDashboardInitial());
+
   /// CLEAR CACHE
   Future<void> clearDashboardCache()
   async {

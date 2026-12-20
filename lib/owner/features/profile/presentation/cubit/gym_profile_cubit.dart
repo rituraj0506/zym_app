@@ -6,16 +6,12 @@ import 'package:dio/dio.dart';
 import '../../../../../api_serves/dashboard_api_service.dart';
 import 'gym_profile_state.dart';
 
-class GymProfileCubit
-    extends Cubit<GymProfileState> {
-
-  GymProfileCubit()
-      : super(GymProfileInitial());
+class GymProfileCubit extends Cubit<GymProfileState> {
+  GymProfileCubit() : super(GymProfileInitial());
 
   /// CREATE GYM PROFILE
 
   Future<void> createGymProfile({
-
     required String gymName,
     required String address,
     required String city,
@@ -25,19 +21,12 @@ class GymProfileCubit
     required String openingTime,
     required String closingTime,
     required File? image,
-
   }) async {
-
     try {
-
       /// CREATE LOADING
-      emit(
-        GymProfileCreateLoading(),
-      );
+      emit(GymProfileCreateLoading());
 
-      FormData formData =
-      FormData.fromMap({
-
+      FormData formData = FormData.fromMap({
         "gymName": gymName,
         "address": address,
         "city": city,
@@ -47,75 +36,46 @@ class GymProfileCubit
         "openingTime": openingTime,
         "closingTime": closingTime,
 
-        if (image != null)
-
-          "gymImage":
-          await MultipartFile.fromFile(
-
-            image.path,
-
-            filename:
-            image.path
-                .split("/")
-                .last,
-          ),
+        // PHOTO (disabled, see PHOTOS.md): the server refuses files now.
+        // if (image != null)
+        //
+        // "gymImage":
+        // await MultipartFile.fromFile(
+        //
+        // image.path,
+        //
+        // filename:
+        // image.path
+        // .split("/")
+        // .last,
+        // ),
       });
 
       /// SERVICE CALL
-      final message =
-      await DashboardApiService
-          .createGymProfile(
-
+      final message = await DashboardApiService.createGymProfile(
         formData: formData,
       );
 
-      emit(
-        GymProfileSuccess(message),
-      );
-
+      emit(GymProfileSuccess(message));
     } catch (e) {
-
-      emit(
-        GymProfileError(
-          e.toString(),
-        ),
-      );
+      emit(GymProfileError(e.toString()));
     }
   }
 
   /// GET GYM PROFILE DATA
 
   Future<void> getGymProfile() async {
-
     try {
-
       /// FETCH LOADING
-      emit(
-        GymProfileFetchingLoading(),
-      );
+      emit(GymProfileFetchingLoading());
 
-      final response =
-      await DashboardApiService
-          .gymProfileData();
+      final response = await DashboardApiService.gymProfileData();
 
-      emit(
-        GymProfileDataSuccess(
-          response,
-        ),
-      );
-
+      emit(GymProfileDataSuccess(response));
     } catch (e) {
-
-      emit(
-        GymProfileError(
-          e.toString(),
-        ),
-      );
+      emit(GymProfileError(e.toString()));
     }
   }
-
-
-
 
   /// UPDATE GYM PROFILE
   Future<void> updateGymProfile({
@@ -129,17 +89,11 @@ class GymProfileCubit
     required String closingTime,
     required File? image,
   }) async {
-
     try {
-
       /// UPDATE LOADING
-      emit(
-        GymProfileUpdateLoading(),
-      );
+      emit(GymProfileUpdateLoading());
 
-      FormData formData =
-      FormData.fromMap({
-
+      FormData formData = FormData.fromMap({
         "gymName": gymName,
         "address": address,
         "city": city,
@@ -149,46 +103,30 @@ class GymProfileCubit
         "openingTime": openingTime,
         "closingTime": closingTime,
 
-        if (image != null)
-          "gymImage":
-          await MultipartFile.fromFile(
-
-            image.path,
-
-            filename:
-            image.path
-                .split("/")
-                .last,
-          ),
+        // PHOTO (disabled, see PHOTOS.md): the server refuses files now.
+        // if (image != null)
+        // "gymImage":
+        // await MultipartFile.fromFile(
+        //
+        // image.path,
+        //
+        // filename:
+        // image.path
+        // .split("/")
+        // .last,
+        // ),
       });
 
-      final message =
-      await DashboardApiService
-          .updateGymProfile(
+      final message = await DashboardApiService.updateGymProfile(
         formData: formData,
       );
 
       /// REFRESH PROFILE
-      final response =
-      await DashboardApiService
-          .gymProfileData();
+      final response = await DashboardApiService.gymProfileData();
 
-      emit(
-        GymProfileDataSuccess(
-          response,
-        ),
-      );
-
+      emit(GymProfileDataSuccess(response));
     } catch (e) {
-
-      emit(
-        GymProfileError(
-          e.toString(),
-        ),
-      );
+      emit(GymProfileError(e.toString()));
     }
   }
-
-
-
 }

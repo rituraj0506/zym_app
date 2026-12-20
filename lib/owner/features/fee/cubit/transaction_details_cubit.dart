@@ -145,13 +145,53 @@ class TransactionDetailsCubit
     isLoadingMore = false;
   }
 
+  /// Reloads in the background: the list on screen stays while loading,
+  /// and also if the reload fails.
+  Future<void> refreshQuietly() async {
+    if (transactions.isEmpty || todayCollection == null || monthlyCollection == null) {
+      return fetchTransactionDetails(forceRefresh: true);
+    }
+    try {
+      final results = await Future.wait([
+        TransactionDetailsApiService.transactionData(page: 1),
+        TransactionDetailsApiService.todayCollection(),
+        TransactionDetailsApiService.monthlyCollection(),
+      ]);
+      final history = results[0] as TransactionHistory;
+      transactions
+        ..clear()
+        ..addAll(history.data ?? []);
+      currentPage = history.pagination?.currentPage ?? 1;
+      totalPages = history.pagination?.totalPages ?? 1;
+      hasMore = currentPage < totalPages;
+      todayCollection = results[1] as TodayCollectionResponse;
+      monthlyCollection = results[2] as MonthlyCollection;
+      emit(TransactionLoaded(
+        transactionHistory: history,
+        todayCollection: todayCollection!,
+        monthlyCollection: monthlyCollection!,
+      ));
+    } catch (_) {
+      // Keep what is on screen.
+    }
+  }
+
   Future<void> refresh() async {
     await fetchTransactionDetails(
       forceRefresh: true,
     );
   }
 
+  /// On logout: forget everything, so the next owner on this phone
+  /// never sees these payments.
   void clearTransaction() {
+    transactions.clear();
+    todayCollection = null;
+    monthlyCollection = null;
+    currentPage = 1;
+    totalPages = 1;
+    hasMore = true;
+    isLoadingMore = false;
     emit(TransactionInitial());
   }
 
