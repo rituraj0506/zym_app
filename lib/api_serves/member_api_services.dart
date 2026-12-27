@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../owner/models/member_login.dart';
 import 'package:zymmanagement/network/app_error.dart';
 
 import '../network/dio_client.dart';
@@ -65,7 +66,17 @@ class MemberApiServices {
 
 
 
-  static Future<String> addMember({
+  /// A new temporary password for a member who forgot theirs.
+  static Future<MemberLogin> newPassword(String memberId) async {
+    final response = await DioClient.dio.put("/members/new-password/$memberId");
+    final login = MemberLogin.from(response.data);
+    if (login == null) {
+      throw "${response.data["message"] ?? "Something went wrong"}";
+    }
+    return login;
+  }
+
+  static Future<(String, MemberLogin?)> addMember({
     required FormData formData,
   }) async {
     try {
@@ -79,8 +90,10 @@ class MemberApiServices {
       if ((response.statusCode == 200 ||
           response.statusCode == 201) &&
           data["success"] == true) {
-        return data["message"] ??
-            "Member added successfully";
+        return (
+          "${data["message"] ?? "Member added successfully"}",
+          MemberLogin.from(data),
+        );
       } else {
         throw Exception(
           data["message"] ??

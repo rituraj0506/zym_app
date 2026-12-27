@@ -5,6 +5,7 @@ import '../../../../../theme/app_colors.dart';
 import '../../../../../utils/photo_config.dart'; // PHOTO: off for now
 import '../../../../../owner/models/member_response.dart';
 import '../../../attendance/presentation/widgets/manual_attendance_button.dart';
+import '../widgets/new_password_button.dart';
 
 class MemberProfileSheet extends StatelessWidget {
   final MemberData member;
@@ -45,7 +46,7 @@ class MemberProfileSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isExpired = member.memberStatus.toLowerCase() == "expired";
     final Color statusColor = isExpired ? AppColors.error : AppColors.success;
-    final String email = member.user?.email ?? "N/A";
+    final String email = (member.user?.email ?? "").isEmpty ? "Not provided" : member.user!.email;
     final String mobNo = member.user?.mobNo ?? member.mobNo;
     final String planName = member.plan?.planName ?? "No Plan";
     final num planPrice = member.plan?.price ?? 0;
@@ -364,6 +365,12 @@ class MemberProfileSheet extends StatelessWidget {
                       ],
                     ),
                   ),
+
+                  const SizedBox(height: 20),
+
+                  _buildSectionHeader("LOGIN"),
+                  const SizedBox(height: 8),
+                  NewPasswordButton(memberId: member.id, memberName: member.name),
 
                   const SizedBox(height: 20),
 

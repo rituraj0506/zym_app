@@ -22,7 +22,6 @@ class SavedMembers extends MemberCubit {
     required String mobNo,
     required String aadhaarNo,
     required String email,
-    required String password,
     required String planId,
     required String paymentMode,
     required File? profilePhoto,
@@ -74,8 +73,8 @@ void main() {
   testWidgets('existing member: the plan must be picked, then it is sent with the end date', (t) async {
     final saved = await open(t);
     await t.enterText(find.widgetWithText(TextFormField, 'Enter full name'), 'Rahul');
-    await t.enterText(find.widgetWithText(TextFormField, 'Enter email address'), 'rahul@test.local');
     await t.enterText(find.widgetWithText(TextFormField, 'Enter 10-digit mobile number'), '9876543210');
+    expect(find.text('Password'), findsNothing); // the server makes it; the email is optional
     await t.tap(find.byType(Switch));
     await t.pumpAndSettle();
     expect(find.text('Current Plan'), findsOneWidget);

@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open. Step 2.3 pushed 27 Dec; phone check open. Step 3.1 pushed 27 Dec; phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open. Step 2.3 pushed 27 Dec; phone check open. Step 3.1 pushed 27 Dec; phone check open. Step 3.2 pushed 27 Dec; script on Atlas and phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -101,7 +101,18 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - No ₹0 payment row for a new existing member; rows made earlier are hidden from Payments. A real sale of a ₹0 plan still shows.
   - No migration, no new package.
   *Tests:* added today with joining date 2023 → not inactive, no absences, then inactive after 7 days; a member who joined today gets no inactive message; plan required and kept after an end date change; failure at each step leaves nothing behind and a retry works; Payments list and totals.
-- [ ] **3.2 Easy login.** Log in with **mobile number or email**; email becomes optional. Each new member gets their own temporary password and sets a new one at first login. The owner shares the login on WhatsApp in one tap.
+- [ ] **3.2 Easy login** (code done 27 Dec, script on Atlas and phone check open)**.** Log in with **mobile number or email**; email becomes optional. Each new member gets their own temporary password and sets a new one at first login. The owner shares the login on WhatsApp in one tap.
+  *Plan (27 Dec, approved by ritur0506):*
+  - **Login:** one field, "Mobile number or email", for owners and members. The older app and the super admin app keep sending `email`, which still works.
+  - **Mobile numbers:** saved as 10 digits (+91, spaces and a leading 0 removed) and checked the same way, so one person can't be added twice in two spellings. If old data has one number on two logins, login by that number is refused with "use your email"; a read-only check lists them first.
+  - **Wrong passwords:** at most 10 per account in 15 minutes, then a wait; there is no limit today, and mobile numbers are easy to guess. Counted per account, not per network, so a gym's shared Wi-Fi blocks nobody else.
+  - **Email optional** for members (owners keep it). The unique index on `users.email` becomes "unique when present". Script with a dry run; running it on Atlas is approved separately. Until it has run, only one login without an email can exist.
+  - **Temporary password:** the server makes 8 random digits per new member and shows them once, in the add answer. No password field and no 123456 in the form.
+  - **First login:** the member sets a new password before anything opens. The login is kept on the phone only after that, so closing the app means logging in again.
+  - **Share:** after adding, "Share login on WhatsApp" opens the member's chat with gym name, mobile number and temporary password; also Copy. Only opens WhatsApp, the owner presses send.
+  - **Forgotten by a member:** "New temporary password" in the member's profile (own gym only); it signs out the member's phones. Owners' own "forgot password" stays in 5.3.
+  - Existing logins and passwords keep working.
+  *Tests:* login by mobile / email / +91 spelling; duplicate number in two spellings; limit and its end; two members without an email; first login; a reset by another gym's owner refused; index script on a copy with test data.
 - [ ] **3.3 Import from Excel / CSV, in the app.** Template → choose file → preview with an error per row → import. Needs name, mobile, plan and expiry; joining date and email are optional. Importing the same file twice adds nobody twice. The old script is retired.
   *Tests:* 100 rows, bad dates, repeated numbers, failure halfway, same file twice.
 - [ ] **3.4 A member in two gyms.** One login, one membership **per gym**.
@@ -242,3 +253,10 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** new `tests/existingMembers.test.js` 10, all fail on the old code; backend **494/494**. Older tests changed: existing members now send a plan (`istCalendarDates`, `gymSeparation`), and members with older visits get a matching "added" date (`ownerPanel`, `attendanceReadRoutes`). App: new `add_member_form_test.dart` 3; all pass except the old template counter test. Analyzer: nothing new.
   - **Deploy order:** backend first. With the older app, adding an existing member then says "Please select the member's current plan". **Rollback:** revert the commits; no data change.
   - `scripts/bulkImportMembers.js` still guesses the plan and stores 0 rows; it goes away in 3.3.
+- 27 Dec 2026: Step 3.2 built as planned.
+  - **Backend:** `utils/loginId.js` (10-digit mobile, clean email), `utils/loginLimit.js` (10 wrong tries per account in 15 minutes, in memory: a server restart clears it), `utils/temporaryPassword.js`, `User.mustChangePassword`, new `PUT /members/new-password/:id`. The login field is still called `email`, so older apps and the super admin app keep working. Super admin logs in by email only. One number on two old logins: the password decides which.
+  - **App:** login by mobile or email; new `first_password_page.dart`; `share_login_sheet.dart` after adding a member and after "New temporary password" in the profile. The add form has no password, and the mobile number comes before the optional email.
+  - **Script** `scripts/migrateLoginIds.js` (dry run by default): mobile numbers to 10 digits, the old email index out. **Not run on Atlas.** The new index is built by the server itself when the new code starts, beside the old one; no data changes by that. Until the script has run, a second member without an email gets an error.
+  - **Tests:** new `tests/easyLogin.test.js` 26; backend **522/522**. They need the new files, so they weren't run on the old code. The script test found that empty emails can only be removed after the old index is gone; fixed. App: new `easy_login_test.dart` 6; all pass except the old template counter test. Analyzer: nothing new.
+  - **Order:** backend, then the script (dry run, look, apply), then the app. **Rollback:** the app and backend commits can be reverted while no member without an email exists; after that such members need one first.
+  - **For 3.4:** a new temporary password changes the shared login, so an owner must not make one for a member of two gyms without a rule for it. **For 5.4:** add the store link to the shared message.

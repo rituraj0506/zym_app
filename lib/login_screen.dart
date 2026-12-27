@@ -4,9 +4,22 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:dio/dio.dart';
 import 'package:zymmanagement/network/dio_client.dart';
 import 'package:zymmanagement/network/retry.dart';
+import 'package:zymmanagement/first_password_page.dart';
 import 'package:zymmanagement/network/secure_storge.dart';
 import 'package:zymmanagement/theme/app_colors.dart';
 import 'package:zymmanagement/utils/support_helper.dart';
+
+/// Saves the login on this phone and opens the app.
+Future<void> openApp(BuildContext context, {required String token, required String role}) async {
+  await SecureStorageService.saveToken(token);
+  await SecureStorageService.saveRole(role);
+  if (!context.mounted) return;
+  Navigator.pushNamedAndRemoveUntil(
+    context,
+    role == "owner" ? "/dashboardScreen" : "/dashboardContainer",
+    (route) => false,
+  );
+}
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -29,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
 
     if (emailController.text.trim().isEmpty) {
-      showError("Please enter email");
+      showError("Please enter your mobile number or email");
       return;
     }
 
@@ -47,6 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
         "/users/login",
         options: Options(extra: {...RetryInterceptor.safeToRepeat}),
         data: {
+          // The server takes either one here.
           "email": emailController.text.trim(),
           "password": passwordController.text.trim(),
         },
@@ -58,24 +72,21 @@ class _LoginScreenState extends State<LoginScreen> {
         final token = decoded["token"];
         final role = decoded["data"]["role"];
 
-        await SecureStorageService.saveToken(token);
-        await SecureStorageService.saveRole(role);
-
-
         if (!mounted) return;
 
-        if (role == "owner") {
-          Navigator.pushNamedAndRemoveUntil(
+        if (decoded["data"]["mustChangePassword"] == true) {
+          await Navigator.push(
             context,
-            "/dashboardScreen",
-                (route) => false,
+            MaterialPageRoute(
+              builder: (_) => FirstPasswordPage(
+                token: token,
+                role: role,
+                temporaryPassword: passwordController.text.trim(),
+              ),
+            ),
           );
         } else {
-          Navigator.pushNamedAndRemoveUntil(
-            context,
-            "/dashboardContainer",
-                (route) => false,
-          );
+          await openApp(context, token: token, role: role);
         }
       } else {
         final message = (decoded["message"] ?? "Login failed").toString();
@@ -402,7 +413,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 40),
 
               const Text(
-                "Email",
+                "Mobile number or email",
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -416,8 +427,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
 
                 decoration: inputDecoration(
-                  hintText: "Enter your email",
-                  icon: Icons.email_outlined,
+                  hintText: "Enter your mobile number or email",
+                  icon: Icons.person_outline_rounded,
                 ),
               ),
 

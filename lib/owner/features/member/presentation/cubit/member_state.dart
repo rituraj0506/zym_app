@@ -1,3 +1,4 @@
+import '../../../../models/member_login.dart';
 import '../../../../models/member_response.dart';
 
 abstract class MemberState {
@@ -59,7 +60,10 @@ class AddMemberLoading extends MemberState {
 class AddMemberSuccess extends MemberState {
   final String message;
 
-  const AddMemberSuccess(this.message);
+  /// The login of a new member, to pass on; null after an edit.
+  final MemberLogin? login;
+
+  const AddMemberSuccess(this.message, {this.login});
 }
 
 /// ERROR

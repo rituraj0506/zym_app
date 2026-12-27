@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../widgets/share_login_sheet.dart';
 // PHOTO (disabled, see PHOTOS.md): import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -53,9 +54,6 @@ class _AddMemberPageState
   final TextEditingController mobileController =
   TextEditingController();
 
-  final TextEditingController passwordController =
-  TextEditingController();
-
   final TextEditingController ageController =
   TextEditingController();
 
@@ -75,8 +73,6 @@ class _AddMemberPageState
   String? selectedPlanName;
 
   List<GymPlan> plans = [];
-
-  bool obscurePassword = true;
 
   /// EXISTING MEMBER ONBOARDING
   bool isExistingMember = false;
@@ -124,9 +120,6 @@ class _AddMemberPageState
       }
 
       isExistingMember = widget.member!.isExistingMember;
-    } else {
-      // Pre-fill default password for quick onboarding
-      passwordController.text = "123456";
     }
   }
 
@@ -187,7 +180,7 @@ class _AddMemberPageState
     return MultiBlocListener(
       listeners: [
         BlocListener<MemberCubit, MemberState>(
-          listener: (context, state) {
+          listener: (context, state) async {
             if (state is AddMemberSuccess) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -198,6 +191,10 @@ class _AddMemberPageState
               if (isEdit) {
                 Navigator.pop(context, true);
               } else {
+                if (state.login != null) {
+                  await ShareLoginSheet.show(context, state.login!);
+                  if (!context.mounted) return;
+                }
                 Navigator.pushAndRemoveUntil(
                   context,
                   MaterialPageRoute(
@@ -455,31 +452,6 @@ class _AddMemberPageState
 
                   SizedBox(height: h(16)),
 
-                  /// EMAIL
-                  customTextField(
-                    controller: emailController,
-                    label: "Email Address",
-                    hint: "Enter email address",
-                    isRequired: true,
-                    keyboardType:
-                    TextInputType
-                        .emailAddress,
-                    validator: (value) {
-                      if (value == null ||
-                          value.trim().isEmpty) {
-                        return "Email is required";
-                      }
-
-                      if (!value.contains("@")) {
-                        return "Enter valid email";
-                      }
-
-                      return null;
-                    },
-                  ),
-
-                  SizedBox(height: h(16)),
-
                   /// MOBILE (ONLY 10 DIGITS)
                   customTextField(
                     controller: mobileController,
@@ -504,123 +476,53 @@ class _AddMemberPageState
 
                   SizedBox(height: h(16)),
 
-                  /// PASSWORD
-           if (!isEdit) ...[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Text(
-                            "Password",
+                  if (!isEdit) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: Colors.grey.shade600,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            "The member logs in with this mobile number. You get a temporary password to share after saving.",
                             style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xff374151),
-                            ),
-                          ),
-                          SizedBox(width: 3),
-                          Text(
-                            "*",
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      TextFormField(
-                        controller: passwordController,
-                        obscureText: obscurePassword,
-                        validator: (value) {
-                          if (value == null ||
-                              value.trim().isEmpty) {
-                            return "Password is required";
-                          }
-
-                          if (value.length < 6) {
-                            return "Minimum 6 characters";
-                          }
-
-                          return null;
-                        },
-                        decoration: InputDecoration(
-                          hintText: "Enter password",
-                          hintStyle: TextStyle(
-                            color: Colors.grey.shade400,
-                            fontSize: 14,
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding:
-                          const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 16,
-                          ),
-                          suffixIcon: IconButton(
-                            onPressed: () {
-                              setState(() {
-                                obscurePassword =
-                                !obscurePassword;
-                              });
-                            },
-                            icon: Icon(
-                              obscurePassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius:
-                            BorderRadius.circular(14),
-                            borderSide: BorderSide(
-                              color: Colors.grey.shade300,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius:
-                            BorderRadius.circular(14),
-                            borderSide: BorderSide(
-                              color: Colors.grey.shade300,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius:
-                            BorderRadius.circular(14),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.5,
+                              fontSize: 12.5,
+                              color: Colors.grey.shade600,
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline_rounded,
-                            size: 14,
-                            color: Colors.grey.shade600,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            "Default: 123456 (Member can change it after login)",
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade600,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
+                    SizedBox(height: h(16)),
+                  ],
+
+                  /// EMAIL
+                  customTextField(
+                    controller: emailController,
+                    label: "Email Address (Optional)",
+                    hint: "Enter email address",
+                    keyboardType:
+                    TextInputType
+                        .emailAddress,
+                    validator: (value) {
+                      if (value == null ||
+                          value.trim().isEmpty) {
+                        return null;
+                      }
+
+                      if (!value.contains("@")) {
+                        return "Enter valid email";
+                      }
+
+                      return null;
+                    },
                   ),
 
                   SizedBox(height: h(16)),
-                  ],
 
                   /// AGE
                   customTextField(
@@ -1452,9 +1354,6 @@ class _AddMemberPageState
 
                                   email:
                                   emailController.text.trim(),
-
-                                  password:
-                                  passwordController.text.trim(),
 
                                   planId:
                                   selectedPlanId ?? "",

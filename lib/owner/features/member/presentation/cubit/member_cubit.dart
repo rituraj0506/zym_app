@@ -99,7 +99,6 @@ class MemberCubit extends Cubit<MemberState> {
     required String mobNo,
     required String aadhaarNo,
     required String email,
-    required String password,
     required String planId,
     required String paymentMode,
     required File? profilePhoto,
@@ -116,7 +115,6 @@ class MemberCubit extends Cubit<MemberState> {
         "mobNo": mobNo,
         "aadhaarNo": aadhaarNo,
         "email": email,
-        "password": password,
         if (planId.isNotEmpty) "planId": planId,
         "paymentMode": paymentMode,
         if (isExistingMember) ...{
@@ -133,13 +131,13 @@ class MemberCubit extends Cubit<MemberState> {
         // ),
       });
 
-      final message =
+      final (message, login) =
       await MemberApiServices.addMember(
         formData: formData,
       );
 
       emit(
-        AddMemberSuccess(message),
+        AddMemberSuccess(message, login: login),
       );
 
       /// REFRESH MEMBER LIST

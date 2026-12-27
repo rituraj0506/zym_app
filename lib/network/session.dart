@@ -41,6 +41,10 @@ class SessionInterceptor extends Interceptor {
 
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+    // Sent with a login that isn't saved on the phone (first password).
+    if (options.headers["Authorization"] != null && options.extra[_usedToken] == null) {
+      return handler.next(options);
+    }
     final token = await SecureStorageService.getToken();
     if (token != null) {
       Session.active();
