@@ -7,6 +7,7 @@ import '../../../../../network/app_error.dart';
 import '../../../../../api_serves/self_attendance_api_service.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../utils/location_helper.dart';
+import '../../scan_voice.dart';
 import '../../self_scan_logic.dart';
 
 /// Member scans the attendance QR fixed at the gym. The location is read in
@@ -91,6 +92,7 @@ class _SelfScanPageState extends State<SelfScanPage> {
     if (!mounted) return;
     HapticFeedback.heavyImpact();
     final type = res["type"]?.toString();
+    ScanVoice.say(name: res["data"]?["member"]?["name"]?.toString(), checkOut: type == "check-out");
     final att = (res["data"]?["attendance"] as Map?) ?? {};
     final timeIso = type == "check-out" ? att["checkOutTime"] : att["checkInTime"];
     String time = "";

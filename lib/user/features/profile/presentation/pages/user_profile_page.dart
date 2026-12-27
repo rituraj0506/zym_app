@@ -6,6 +6,7 @@ import 'package:shimmer/shimmer.dart';
 import '../cubit/user_profile_cubit.dart';
 import '../cubit/user_profile_state.dart';
 import 'package:zymmanagement/clear_screens.dart';
+import 'package:zymmanagement/user/features/selfscan/presentation/widgets/scan_voice_switch.dart';
 import 'package:zymmanagement/user/member_logout.dart';
 import 'package:zymmanagement/user/model/user_profile_response.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/change_password_page.dart';
@@ -224,6 +225,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
                           /// 5. SECURITY & SETTINGS (Change Password)
                           _buildSecurityCard(context, isTablet),
+
+                          const SizedBox(height: 18),
+
+                          /// 6. VOICE AFTER A SCAN
+                          const ScanVoiceSwitch(),
 
                           const SizedBox(height: 30),
                         ],

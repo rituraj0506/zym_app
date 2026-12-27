@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -80,7 +80,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
 ### Phase 2: Daily use (points 1, 2)
 **Exit gate:** scan speaks on a real phone; plan add, edit, disable and enable work end to end.
 
-- [ ] **2.1 Voice on scan.** After a successful scan the member's phone says "Sarthak, check-in successful" / "check-out successful" (first name, Indian English). On/off switch in Profile. If the phone has no voice, the screen works as today.
+- [ ] **2.1 Voice on scan** (code done 27 Dec, phone check open)**.** After a successful scan the member's phone says "Sarthak, check-in successful" / "check-out successful" (first name, Indian English). On/off switch in Profile. If the phone has no voice, the screen works as today.
   *Tests:* text for in / out, switch off, voice failure ignored. *Manual:* real phone, silent mode, long names.
 - [ ] **2.2 Plan length (D3).** Adding a plan starts with a fixed choice: **Monthly / 3 Months / 6 Months / 1 Year**. No free length and no typed name: the name comes from the choice. One active plan per length, as today; a length already in use is shown as added. Add member, renew and rejoin list these same plans. Old plans with another length or name keep working for their members.
   *Tests:* each choice → right name and months; a used length can't be added twice; an old 2-month plan still shows and renews.
@@ -204,3 +204,13 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **App:** `lib/clear_screens.dart` empties all 16 app-wide screens' memory on every logout (7 were missed: gym profile, plans, search, today's attendance, attendance by date, member fees, send notification; the member's profile page was only half cleared). An answer that arrives after a logout is refused, so it can't be shown or saved for the next user.
   - **Tests:** backend **465/465** (123 new). App: `test/gym_data_on_phone_test.dart` 4; all pass except the old template counter test. `session_test.dart`: the late answer after a logout is now an error, on purpose. Analyzer: nothing new.
   - **Deploy order:** any. **Rollback:** revert the commits; no data change.
+- 27 Dec 2026: Step 2.1 built (app only).
+  - New `scan_voice.dart`: after a successful scan the phone says "<first name>, check-in successful" / "check-out successful" in Indian English, or in the phone's own voice without it. Music gets quieter meanwhile. An error in the voice never touches the scan.
+  - Switch "Voice on scan" in the member's Profile, on at first. It is kept on the phone and goes back to on after a logout.
+  - Android manifest: entry for the voice engine (needed on Android 11+). iOS needs no setting.
+  - The voice uses the media volume, so on Android it also speaks in silent mode if the media volume is up.
+  - Only the member's own scan speaks; a check-in marked by the owner by hand doesn't.
+  - **Tests:** `test/scan_voice_test.dart` 9, with the real scan page. All pass except the old template counter test. Analyzer: nothing new.
+  - **Rollback:** revert the app commit.
+  - Android debug build passes with the new manifest entry (27 Dec).
+  - **Found, for later (before release):** Flutter warns that Android Gradle Plugin 8.11.1 and Kotlin 2.2.20 will soon be unsupported (wants 9.0.1 / 2.3.20 or newer). Update them in a step of its own.
