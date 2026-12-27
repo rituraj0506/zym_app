@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import 'account_pause.dart';
 import 'secure_storge.dart';
 
 /// The login session. The server renews the token while the app is used (in the
@@ -59,6 +60,11 @@ class SessionInterceptor extends Interceptor {
         final data = response.data;
         if (data is Map) data["message"] = Session.endedMessage;
         await Session.end(usedToken: usedToken);
+      } else if (response.statusCode == 403) {
+        // Not for an answer that comes back after a logout.
+        if (usedToken != null && await SecureStorageService.getToken() == usedToken) {
+          AccountPause.read(response.data);
+        }
       } else if (newToken != null && newToken.isNotEmpty) {
         await Session.renew(usedToken: usedToken, newToken: newToken);
       }

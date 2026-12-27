@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'network/account_pause.dart';
 import 'network/secure_storge.dart';
 import 'network/session.dart';
 import 'owner/features/expiredplan/presentation/cubit/expired_plan_cubit.dart';
@@ -19,9 +20,10 @@ final appNavigatorKey = GlobalKey<NavigatorState>();
 
 /// The login has ended (expired, or the password was changed on another phone):
 /// clears the same things as the owner's and the member's logout, then opens the
-/// login page with a short message.
-Future<void> showLoginAfterSessionEnd() async {
+/// login page with a short message (none when the user chose to log out).
+Future<void> showLoginAfterSessionEnd({String? message = Session.endedMessage}) async {
   await SecureStorageService.clearAll();
+  AccountPause.current.value = null;
   final prefs = await SharedPreferences.getInstance();
   await prefs.clear();
 
@@ -42,7 +44,6 @@ Future<void> showLoginAfterSessionEnd() async {
 
   final messenger = ScaffoldMessenger.of(context);
   appNavigatorKey.currentState!.pushNamedAndRemoveUntil('/login', (_) => false);
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(const SnackBar(content: Text(Session.endedMessage)));
+  messenger.clearSnackBars();
+  if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
 }

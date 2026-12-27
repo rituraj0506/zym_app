@@ -24,6 +24,7 @@ import 'network/connection_status.dart';
 import 'network/dio_client.dart';
 import 'network/session.dart';
 import 'session_end.dart';
+import 'account_paused_page.dart';
 import 'owner/features/home/presentation/cubit/owner_dashboard_cubit.dart';
 import 'owner/features/home/presentation/pages/owner_dashboard_page.dart';
 import 'owner/features/member/presentation/cubit/active_member_cubit.dart';
@@ -206,7 +207,7 @@ class MyApp extends StatelessWidget {
 
       child: MaterialApp(
         navigatorKey: appNavigatorKey,
-        builder: (_, child) => ConnectionBar(child: child!),
+        builder: (_, child) => ConnectionBar(child: AccountPausedGate(child: child!)),
         title: 'GymFlow',
         debugShowCheckedModeBanner:
         false,

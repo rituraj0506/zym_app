@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -72,7 +72,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
 - [ ] **1.4 One notification** (code done 27 Dec, phone check open)**.** Listeners are set up once per app run and removed on logout. The banner id comes from the notification, so a repeat replaces it. Each send carries a request id, and the server ignores a second one.
   *Tests:* 3 × initialize → 1 banner; same request id twice → one push and one inbox row.
 - [ ] **1.4b iOS kept ready (D6)** (settings added 27 Dec, never built on a Mac)**.** Add the missing iOS notification settings (X4), and add iOS settings with every new package from now on. Building and testing on iPhone still needs a Mac, an Apple Developer account and an Apple push key.
-- [ ] **1.5 Exact expiry.** Auth also checks the owner's subscription date. Edit owner with a future date lifts an **expiry** block but not a block by the admin (this needs a stored block reason).
+- [ ] **1.5 Exact expiry** (code done 27 Dec, phone check open)**.** Auth also checks the owner's subscription date. Edit owner with a future date lifts an **expiry** block but not a block by the admin (this needs a stored block reason).
   *Tests:* owner and member at 23:59 (works) and 00:00 IST (stopped) with the job off; edit vs admin block.
 - [ ] **1.6 Gym separation.** One table-driven test: gyms A and B with members, plans, payments, attendance and notifications. Every route is called with the other gym's token and ids. A new route without an entry fails the test. Any leak found is fixed here. Also on the phone: logout and session end don't clear every screen's memory (gym profile, plans, search, attendance, member fees; active / inactive members and the member's profile were fixed in 1.3), so another user on the same phone may briefly see the last one's data.
   Signed:
@@ -190,3 +190,10 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** backend **330/330** (4 new); on the old backend the "two at once" test fails, the other 3 guard behaviour that already worked or that the new id could break. App tests were not run against the old app code, `test/notification_once_test.dart` 7. All app tests pass except the old template counter test. Analyzer: nothing new.
   - **Deploy order:** backend first. An older app without `requestId` still works. **Rollback:** revert the commits; the index can stay.
   - **Found, for later:** one push call takes at most 500 devices, so a gym with more members with the app needs the send split into groups.
+- 27 Dec 2026: Step 1.5 built.
+  - **Backend:** new `utils/ownerAccess.js`. Every request (owner and their members) and the member login compare the owner's end date with the clock, so access stops at 00:00 IST after the last day without waiting for the nightly job. `User.blockReason` stores "expired" or "admin". Edit owner with a future date lifts an "expired" block only; Renew and Unblock work as before.
+  - **App:** a refused request with `accountPaused` covers the app with the reason, Try again, Log out and (owner, ended subscription) Renew via WhatsApp. The login is kept, so nobody has to log in again after a renewal. Before, screens kept showing saved data without a reason.
+  - **Member's own plan:** already exact; now pinned by a test (active with 0 days left at 23:59:59, expired at 00:00:00). The app stays open to an expired member.
+  - **Owners blocked before this step** have no reason stored: an edit doesn't lift their block, Renew or Unblock does.
+  - **Tests:** backend **342/342** (12 new; 7 fail on the old code). App: `test/account_pause_test.dart` 5; all pass except the old template counter test. Analyzer: nothing new.
+  - **Deploy order:** backend first; older apps still get the same 403. **Rollback:** revert the commits; `blockReason` can stay in the database.
