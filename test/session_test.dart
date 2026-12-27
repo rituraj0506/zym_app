@@ -72,7 +72,7 @@ void main() {
 
   test('a late answer after logout does not sign the user back in', () async {
     serve(FakeServer(newToken: 'new', before: SecureStorageService.clearAll));
-    await DioClient.dio.get('/x');
+    await expectLater(DioClient.dio.get('/x'), throwsA(isA<DioException>())); // since step 1.6
     expect(await SecureStorageService.getToken(), isNull);
   });
 

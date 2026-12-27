@@ -4,18 +4,14 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:zymmanagement/owner/features/expiredplan/presentation/cubit/expired_plan_cubit.dart';
-import 'package:zymmanagement/owner/features/fee/cubit/transaction_details_cubit.dart';
 import 'package:zymmanagement/owner/features/fee/presentation/pages/transaction_details_page.dart';
 import 'package:zymmanagement/utils/support_helper.dart';
 
+import '../../../../../clear_screens.dart';
 import '../../../../../network/secure_storge.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../home/presentation/cubit/owner_dashboard_cubit.dart';
 import '../../../home/presentation/cubit/owner_dashboard_state.dart';
-import '../../../member/presentation/cubit/active_member_cubit.dart';
-import '../../../member/presentation/cubit/inactive_member_cubit.dart';
-import '../../../member/presentation/cubit/member_cubit.dart';
 import '../../../selfscan/presentation/pages/gym_attendance_settings_page.dart';
 import '../cubit/gym_profile_cubit.dart';
 import '../cubit/gym_profile_state.dart';
@@ -94,32 +90,14 @@ class _ProfilePageState extends State<ProfilePage> {
       logoutLoading = true;
     });
 
+    // The login first: answers that are still on the way are refused from here on.
+    await SecureStorageService.clearAll();
     final prefs = await SharedPreferences.getInstance();
-
     await prefs.clear();
 
     if (!mounted) return;
 
-    /// CLEAR DASHBOARD
-    context.read<OwnerDashboardCubit>().clearDashboard();
-
-    /// CLEAR MEMBERS
-    context.read<MemberCubit>().clearMembers();
-    context.read<ActiveMemberCubit>().reset();
-    context.read<InActiveMemberCubit>().reset();
-
-    context.read<ExpiredPlanCubit>().clearMemberShip();
-
-    context.read<TransactionDetailsCubit>().clearTransaction();
-
-    /// CLEAR STORAGE
-    await SecureStorageService.clearAll();
-
-    /// CLEAR IMAGE CACHE
-    imageCache.clear();
-    imageCache.clearLiveImages();
-
-    if (!mounted) return;
+    clearScreens(context);
 
     Navigator.pushNamedAndRemoveUntil(context, "/login", (route) => false);
   }

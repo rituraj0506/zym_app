@@ -130,6 +130,7 @@ class UserProfileCubit
   Future<void> clearProfileCache() async {
 
     userProfileResponse = null;
+    emit(UserProfileInitial());
 
     final prefs =
     await SharedPreferences

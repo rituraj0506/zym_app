@@ -37,6 +37,7 @@ class Session {
 /// Adds the token to every request, saves a renewed one, and handles 401.
 class SessionInterceptor extends Interceptor {
   static const _usedToken = "usedToken";
+  static const _logouts = "logouts";
 
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
@@ -45,6 +46,7 @@ class SessionInterceptor extends Interceptor {
       Session.active();
       options.headers["Authorization"] = "Bearer $token";
       options.extra[_usedToken] = token;
+      options.extra[_logouts] = SecureStorageService.logouts;
     }
     handler.next(options);
   }
@@ -53,6 +55,20 @@ class SessionInterceptor extends Interceptor {
   @override
   Future<void> onResponse(Response response, ResponseInterceptorHandler handler) async {
     final usedToken = response.requestOptions.extra[_usedToken] as String?;
+    final status = response.statusCode ?? 0;
+    if (usedToken != null &&
+        status < 300 &&
+        response.requestOptions.extra[_logouts] != SecureStorageService.logouts) {
+      // Data of a user who has logged out meanwhile: no screen may show or save it.
+      return handler.reject(
+        DioException(
+          requestOptions: response.requestOptions,
+          type: DioExceptionType.cancel,
+          error: Session.endedMessage,
+          message: Session.endedMessage,
+        ),
+      );
+    }
     try {
       final newToken = response.headers.value("x-new-token");
       if (response.statusCode == 401) {

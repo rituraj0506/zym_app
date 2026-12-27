@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -74,7 +74,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
 - [ ] **1.4b iOS kept ready (D6)** (settings added 27 Dec, never built on a Mac)**.** Add the missing iOS notification settings (X4), and add iOS settings with every new package from now on. Building and testing on iPhone still needs a Mac, an Apple Developer account and an Apple push key.
 - [ ] **1.5 Exact expiry** (code done 27 Dec, phone check open)**.** Auth also checks the owner's subscription date. Edit owner with a future date lifts an **expiry** block but not a block by the admin (this needs a stored block reason).
   *Tests:* owner and member at 23:59 (works) and 00:00 IST (stopped) with the job off; edit vs admin block.
-- [ ] **1.6 Gym separation.** One table-driven test: gyms A and B with members, plans, payments, attendance and notifications. Every route is called with the other gym's token and ids. A new route without an entry fails the test. Any leak found is fixed here. Also on the phone: logout and session end don't clear every screen's memory (gym profile, plans, search, attendance, member fees; active / inactive members and the member's profile were fixed in 1.3), so another user on the same phone may briefly see the last one's data.
+- [ ] **1.6 Gym separation** (code done 27 Dec, phone check open)**.** One table-driven test: gyms A and B with members, plans, payments, attendance and notifications. Every route is called with the other gym's token and ids. A new route without an entry fails the test. Any leak found is fixed here. Also on the phone: logout and session end don't clear every screen's memory (gym profile, plans, search, attendance, member fees; active / inactive members and the member's profile were fixed in 1.3), so another user on the same phone may briefly see the last one's data.
   Signed:
 
 ### Phase 2: Daily use (points 1, 2)
@@ -197,3 +197,10 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Owners blocked before this step** have no reason stored: an edit doesn't lift their block, Renew or Unblock does.
   - **Tests:** backend **342/342** (12 new; 7 fail on the old code). App: `test/account_pause_test.dart` 5; all pass except the old template counter test. Analyzer: nothing new.
   - **Deploy order:** backend first; older apps still get the same 403. **Rollback:** revert the commits; `blockReason` can stay in the database.
+- 27 Dec 2026: Step 1.6 built.
+  - **Backend test:** `tests/gymSeparation.test.js` calls all 58 routes as gym A's owner and as gym A's member, with gym B's ids where an id fits. Nothing of gym B may be in an answer, change in the database, or be linked from gym A's records. A route missing from its table fails the test.
+  - **Is the test strict?** Each of the 69 owner filters in the gym routes was removed one by one in a throwaway copy: 67 removals fail the test. The other 2 can't leak: `/members/add` counting whether any plan exists, and `/members/update` finding a payment of a member already checked.
+  - **Found:** no gym data leaked. One small fix: a custom notification stored the member ids as sent, so another gym's id could be saved (that member never got the message). Now only this gym's members are stored.
+  - **App:** `lib/clear_screens.dart` empties all 16 app-wide screens' memory on every logout (7 were missed: gym profile, plans, search, today's attendance, attendance by date, member fees, send notification; the member's profile page was only half cleared). An answer that arrives after a logout is refused, so it can't be shown or saved for the next user.
+  - **Tests:** backend **465/465** (123 new). App: `test/gym_data_on_phone_test.dart` 4; all pass except the old template counter test. `session_test.dart`: the late answer after a logout is now an error, on purpose. Analyzer: nothing new.
+  - **Deploy order:** any. **Rollback:** revert the commits; no data change.

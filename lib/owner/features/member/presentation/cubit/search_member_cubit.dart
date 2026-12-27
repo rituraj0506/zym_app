@@ -52,4 +52,8 @@ class SearchMemberCubit
     }
   }
 
+  /// On logout: the next user of this phone must not see this gym's data.
+  void reset() {
+    emit(SearchMemberInitial());
+  }
 }

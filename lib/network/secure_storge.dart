@@ -26,8 +26,12 @@ class SecureStorageService {
     return await _storage.read(key: _roleKey);
   }
 
+  /// Goes up with every logout, to tell answers for the last login from new ones.
+  static int logouts = 0;
+
   /// ================= CLEAR =================
   static Future<void> clearAll() async {
+    logouts++;
     await _storage.deleteAll();
   }
 

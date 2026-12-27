@@ -81,4 +81,11 @@ class AttendanceCubit
     }
   }
 
+  /// On logout: the next user of this phone must not see this gym's data.
+  void reset() {
+    todayAttendanceResponseModel = null;
+    todayPresentMembersResponseModel = null;
+    todayCheckedOutResponseModel = null;
+    emit(const AttendanceInitial());
+  }
 }

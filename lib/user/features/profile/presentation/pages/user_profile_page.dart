@@ -5,9 +5,8 @@ import 'package:shimmer/shimmer.dart';
 
 import '../cubit/user_profile_cubit.dart';
 import '../cubit/user_profile_state.dart';
+import 'package:zymmanagement/clear_screens.dart';
 import 'package:zymmanagement/user/member_logout.dart';
-import 'package:zymmanagement/user/features/home/presentation/cubit/user_dashboard_cubit.dart';
-import 'package:zymmanagement/user/features/notification/presentation/cubit/user_notification_cubit.dart';
 import 'package:zymmanagement/user/model/user_profile_response.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/change_password_page.dart';
 import 'package:zymmanagement/utils/photo_config.dart'; // PHOTO: off for now
@@ -72,17 +71,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
     );
 
     if (shouldLogout == true) {
-      // Reset what this member's screens hold, so the next person on this
-      // phone never sees it (C-B3)…
-      await context.read<UserProfileCubit>().clearProfileCache();
-      if (!mounted) return;
-      context.read<UserDashboardCubit>().reset();
-      context.read<UserNotificationCubit>().reset();
-
-      // …then sign out: push token, cache, saved login (C-B1)
+      // Sign out: push token, saved login, cache (C-B1)…
       await MemberLogout.run();
 
       if (!mounted) return;
+      // …then empty the screens, so the next person never sees them (C-B3)
+      clearScreens(context);
       Navigator.pushNamedAndRemoveUntil(
         context,
         '/login',

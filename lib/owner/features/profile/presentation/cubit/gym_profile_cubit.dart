@@ -130,4 +130,9 @@ class GymProfileCubit extends Cubit<GymProfileState> {
       emit(GymProfileError(errorText(e)));
     }
   }
+
+  /// On logout: the next user of this phone must not see this gym's data.
+  void reset() {
+    emit(GymProfileInitial());
+  }
 }
