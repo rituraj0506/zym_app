@@ -19,6 +19,8 @@ import 'package:zymmanagement/user/dashboard_container.dart';
 import 'package:zymmanagement/user/features/home/presentation/cubit/user_dashboard_cubit.dart';
 import 'package:zymmanagement/user/features/profile/presentation/cubit/user_profile_cubit.dart';
 import 'network/secure_storge.dart';
+import 'network/session.dart';
+import 'session_end.dart';
 import 'owner/features/home/presentation/cubit/owner_dashboard_cubit.dart';
 import 'owner/features/home/presentation/pages/owner_dashboard_page.dart';
 import 'owner/features/member/presentation/cubit/active_member_cubit.dart';
@@ -60,6 +62,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp();
+
+  Session.onEnded = showLoginAfterSessionEnd;
 
   await NotificationService.initialize();
 
@@ -196,6 +200,7 @@ class MyApp extends StatelessWidget {
       ],
 
       child: MaterialApp(
+        navigatorKey: appNavigatorKey,
         title: 'GymFlow',
         debugShowCheckedModeBanner:
         false,

@@ -1,0 +1,169 @@
+# Market release: 10 points before launch
+
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open.
+**Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
+**Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
+**Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
+
+## 1. The ask (5W + H)
+
+| | |
+|---|---|
+| **What** | 10 points from ritur0506: voice on scan, plan lengths, existing members, a member moving between gyms, raw error messages, repeated notifications, better UI, exact expiry dates, a more engaging member app, and strict separation between gyms. |
+| **Why** | Market release of the SaaS app. |
+| **Where** | Owner and member app, backend, and the super admin app for expiry dates. |
+| **When** | Before release. **Open:** target date. |
+| **Who** | All owners and members. ritur0506 signs off each phase. |
+| **How (done)** | Each phase's exit gate is met, all automated tests pass, and the flows are seen working on a real phone. |
+
+## 2. Findings (read-only, 27 Dec 2026)
+
+From reading the code. Nothing was run on a phone or against the live server.
+
+| # | Point | Finding | Evidence |
+|---|---|---|---|
+| R1 | 5 | "Invalid token" is not caused by the sleeping server. The backend sends it only when the login token is expired or bad, and **tokens expire after 7 days**. The app never renews the token or sends the user to login, so Retry keeps failing. (The QA tracker's "365-day tokens" note doesn't match the code.) | backend `UserRoutes.js:381`, `authMiddleware.js`; app `dio_client.dart` lets every status < 500 through as a normal response |
+| R2 | 5 | The sleeping server is a second, separate problem: the app gives up after **10 s**, but Render's free server takes 30–60 s to wake (the super admin app already uses 60 s). | `dio_client.dart:59,62` |
+| R3 | 5 | "Exception: Exception: …" appears because services wrap an error twice and cubits show `e.toString()` as is. About 20 cubit places do this. | `active_member_api_service.dart:74,80`; `member_cubit.dart:78` |
+| R4 | 6 | `FCMService.initialize()` is called from login, the member dashboard and the notifications page. **Each call adds one more listener**, and each listener shows its own banner with a new id, so one message shows 2–3+ times while the app is open. | `login_screen.dart:76`, `dashboard_container.dart:28`, `user_notifications_page.dart:52`, `fcm_service.dart`, `notification_service.dart` |
+| R5 | 6 | Real double sends are also possible: a send that passes 10 s shows an error while the server may still finish it; the owner taps again and everyone gets it twice. The server has no duplicate check. | R2 + backend `notificationRoutes.js` `/send` |
+| R6 | 8 | Dates are already right: owner and member expiry are both saved as 23:59:59 IST of the chosen day. Members are checked by date on every scan and list. | `utils/istDate.js` `istEndOfDay`; `utils/memberStatus.js` |
+| R7 | 8 | Gap: a **logged-in owner** is stopped only when the midnight job sets `isBlocked`. Requests don't check the date. If the server sleeps at midnight, the job runs only at the next start. | `authMiddleware.js` reads only `role isBlocked`; `cron/ownerSubscriptionCron.js` |
+| R8 | 8 | Gap: super admin **Edit owner** changes the date but not the block. A blocked owner given a future date stays blocked (Renew does unblock). | `UserRoutes.js` update-owner vs renew-owner-subscription |
+| R9 | 3 | Imported members show as **Inactive** at once: the rule is "joined 7+ days ago and never visited". An "inactive" notification would reach all 100. | `memberRoutes.js` `/inactive-members`; `notificationRoutes.js` |
+| R10 | 3 | An imported member's home screen counts absences from the 1st of the month, before the gym used the app. | `memberDashboardRoutes.js` attendance start day |
+| R11 | 3 | The plan is guessed from joining → expiry. A member since 2023 matches no plan and gets the **shortest** one. | `memberRoutes.js` `guessPlanMonths` + fallback |
+| R12 | 3 | If adding a member fails halfway, the cleanup itself crashes (`newUser` is declared inside `try`). The login stays behind, and trying again says "User already exists". | `memberRoutes.js` `/add` |
+| R13 | 3 | Each member needs an email and a password, pre-filled **123456**. Login accepts email only, not the mobile number. 100 members = 100 long forms. The CSV import is a developer script, not in the app. | `add_member_page.dart:128`; `/login`; `scripts/bulkImportMembers.js` |
+| R14 | 3 | Each imported member adds a ₹0 "New member" row to Payments. Collection totals stay right. | `memberRoutes.js` `/add`; `paymentRoutes.js` list |
+| R15 | 4 | Mobile and email are unique across **all** gyms, so gym B gets "User already exists" and is stuck, unless gym A deletes the member. | `memberRoutes.js` `/add` |
+| R16 | 4 | The import script does attach a known person to a second gym, but the rest of the backend picks one membership without an order, so the member could land in either gym. | `bulkImportMembers.js`; `authMiddleware.js` `Member.findOne` |
+| R17 | 4 | Editing a member also rewrites the shared login's name, mobile and email. With two gyms, gym B could change gym A's member's login. | `memberRoutes.js` `/update/:id` |
+| R18 | 2 | The new plan form (20 Dec) already has 1 / 3 / 6 / 12 month buttons **plus** a 1–12 stepper. Length and name are separate, so "Monthly" with 3 months is still possible. | `add_plan__page.dart` |
+| R19 | 2 | Edit: price can't change once any member has the plan. A description can't be cleared. Only one active plan per length is allowed (no "3 months + cardio" next to "3 months"). | `planRoutes.js` |
+| R20 | 2 | Disable works and leaves members' dates alone, but can't be undone, and nothing stops the owner from disabling the last plan (adding and renewing then stop). | `planRoutes.js` `/disable` |
+| R21 | 1 | `flutter_tts` is installed but unused. The server already returns `voiceText` ("<name> check-in successful"). Android 11+ also needs a manifest entry. | `pubspec.yaml`; `attendanceRoutes.js`; `flutter_tts` README |
+| R22 | 7 | The theme asks for the **Poppins** font, but it isn't in the app, so phones use their default font. Colours are typed by hand in 289 places outside the theme, and about 25 different text sizes are used. | `app_theme.dart:7`, `pubspec.yaml` |
+| R23 | 10 | No leak found in the routes read: members, payments, attendance and plans all filter by the logged-in owner, and a scan checks the QR's gym against the member's gym. Tests cover many of these, but no single test covers **every** route. | `routes/*.js`, `tests/*` |
+
+**Release blockers found on the way**
+
+| # | Finding |
+|---|---|
+| X1 | App id is `com.example.zymmanagement` (Play Store refuses `com.example`) and release builds are signed with the debug key. The id can't change after publishing, and a new id needs a new Firebase app entry. |
+| X2 | The Firebase private key is still in the backend git repo (F10 in the self-scan tracker), and so are 85 old uploaded images. |
+| X3 | No "forgot password": the link is commented out and there is no API. |
+| X4 | iPhone: notification setup has no iOS settings, and the package throws an error for that before the app opens. Not tried on a device. |
+| X5 | The free server sleeps, and the free database (M0) has no backup to restore from. |
+
+## 3. Phases and steps
+
+Order: trust first, then daily use, then onboarding, then looks (so each member screen is built once), then release.
+
+### Phase 1: Trust (points 5, 6, 8, 10)
+**Exit gate:** no technical text on any screen; one send = one notification; expiry takes effect at midnight IST even if the server was asleep; the two-gym test passes for every route.
+
+- [ ] **1.1 Login session** (code done 27 Dec, phone check open)**.** Token lasts 30 days and is renewed automatically while the app is used. A 401 in one shared place clears the login and opens the login page with "Please log in again". A password change signs out other phones.
+  *Tests:* renewal; expired token → login page once, even with several requests in flight; old token refused after a password change.
+- [ ] **1.2 Clean error messages.** One `AppError` helper replaces the ad-hoc handling in all services and cubits: no internet, server starting, server problem, or the server's own message. Raw 500 texts from the backend are replaced too.
+  *Tests:* each error type → its exact text; a check that no cubit shows a raw `e.toString()`.
+- [ ] **1.3 Sleeping server.** 60 s timeout, automatic retry for **reads only** (never for add, renew or send), saved data stays on screen, and "Connecting…" after a few seconds.
+  *Tests:* slow server → cached data, no error; a POST is never repeated.
+- [ ] **1.4 One notification.** Listeners are set up once per app run and removed on logout. The banner id comes from the notification, so a repeat replaces it. Each send carries a request id, and the server ignores a second one.
+  *Tests:* 3 × initialize → 1 banner; same request id twice → one push and one inbox row.
+- [ ] **1.4b iOS kept ready (D6).** Add the missing iOS notification settings (X4), and add iOS settings with every new package from now on. Building and testing on iPhone still needs a Mac, an Apple Developer account and an Apple push key.
+- [ ] **1.5 Exact expiry.** Auth also checks the owner's subscription date. Edit owner with a future date lifts an **expiry** block but not a block by the admin (this needs a stored block reason).
+  *Tests:* owner and member at 23:59 (works) and 00:00 IST (stopped) with the job off; edit vs admin block.
+- [ ] **1.6 Gym separation.** One table-driven test: gyms A and B with members, plans, payments, attendance and notifications. Every route is called with the other gym's token and ids. A new route without an entry fails the test. Any leak found is fixed here. Also on the phone: logout and session end don't clear every screen's memory (gym profile, plans, active / inactive members, search, attendance, member fees, member profile), so another user on the same phone may briefly see the last one's data.
+  Signed:
+
+### Phase 2: Daily use (points 1, 2)
+**Exit gate:** scan speaks on a real phone; plan add, edit, disable and enable work end to end.
+
+- [ ] **2.1 Voice on scan.** After a successful scan the member's phone says "Sarthak, check-in successful" / "check-out successful" (first name, Indian English). On/off switch in Profile. If the phone has no voice, the screen works as today.
+  *Tests:* text for in / out, switch off, voice failure ignored. *Manual:* real phone, silent mode, long names.
+- [ ] **2.2 Plan length (D3).** Adding a plan starts with a fixed choice: **Monthly / 3 Months / 6 Months / 1 Year**. No free length and no typed name: the name comes from the choice. One active plan per length, as today; a length already in use is shown as added. Add member, renew and rejoin list these same plans. Old plans with another length or name keep working for their members.
+  *Tests:* each choice → right name and months; a used length can't be added twice; an old 2-month plan still shows and renews.
+- [ ] **2.3 Plan edit and disable.** Allow a price change for future sales (past payments keep their own amount); keep length locked once used. Allow clearing the description. Add a "Disabled" list with **Enable**, the member count per plan, and a warning before disabling the last plan.
+  Enabling is refused while another active plan has the same length.
+  *Tests:* old payments unchanged after a price change; disabled plan → existing members unaffected, not offered for add / renew; enable again.
+  Signed:
+
+### Phase 3: Onboarding (points 3, 4)
+**Exit gate:** a file of 100 test members imports with correct plans and dates, none shows as inactive or absent for days before the import, and a member can move from gym A to gym B.
+
+- [ ] **3.1 Fix today's flow.** R9 and R10: count from the later of joining date and the date added to the app. R11: the owner picks the current plan, no guessing. R12: proper cleanup. R14: ₹0 import rows are left out of the Payments list.
+- [ ] **3.2 Easy login.** Log in with **mobile number or email**; email becomes optional. Each new member gets their own temporary password and sets a new one at first login. The owner shares the login on WhatsApp in one tap.
+- [ ] **3.3 Import from Excel / CSV, in the app.** Template → choose file → preview with an error per row → import. Needs name, mobile, plan and expiry; joining date and email are optional. Importing the same file twice adds nobody twice. The old script is retired.
+  *Tests:* 100 rows, bad dates, repeated numbers, failure halfway, same file twice.
+- [ ] **3.4 A member in two gyms.** One login, one membership **per gym**.
+  - Gym B adds a known mobile number → a new membership on the same login. Gym A's records, payments and attendance stay with gym A.
+  - Gym B sees only "This person already uses GymFlow. They keep their current password." It never sees the other gym's name or data.
+  - The member app opens the active membership; if two are active, the member chooses, with a gym switcher in Profile.
+  - Owners can edit their own gym's record, not the shared login (R17).
+  - An owner's or super admin's number can't be added this way. If mobile and email belong to two different people, it is refused.
+  *Tests:* move after expiry; both active; scan at each gym; delete in A leaves B working; added to the 1.6 test.
+  Signed:
+
+### Phase 4: Look and member engagement (points 7, 9)
+**Exit gate:** ritur0506 approves screenshots, then every screen on a real phone.
+
+- [ ] **4.1 Design direction.** 2–3 sample directions for two screens (owner home, member home) as pictures. ritur0506 picks one **before** any screen is changed.
+- [ ] **4.2 Design system.** Colours, a real bundled font, 6–7 text sizes, spacing, and shared buttons, cards, fields and loading / empty / error states.
+- [ ] **4.3 Owner screens** moved to it, 4–5 at a time, with before / after screenshots.
+- [ ] **4.4 Member screens** rebuilt with the engagement features:
+  - streak and "X days this month", with a weekly goal the member sets;
+  - attendance calendar;
+  - milestones (10 / 25 / 50 / 100 visits) with a small celebration after the scan;
+  - "Plan ends in 5 days" card with "Message gym" on WhatsApp;
+  - payment history and receipts (`MEMBER_PAYMENT_HISTORY_TRACKER.md`);
+  - "Workout" and "Diet" hidden until they exist.
+- **Later release:** automatic reminders (expiry, "we miss you"), weight progress, workout and diet plans, referrals, leaderboard.
+  Signed:
+
+### Phase 5: Release
+**Exit gate:** the store checklist in `WORKING_WITH_CLAUDE.md` is complete and the full flow passes on a real phone.
+
+- [ ] **5.1** Final app id, release key (kept out of git), version number (X1).
+- [ ] **5.2** New Firebase key kept on the server, old key revoked, old images removed from git (X2).
+- [ ] **5.3** Forgot password (X3).
+- [ ] **5.4** Always-on server and a database plan with backups (X5): when about 20 demo gyms are ready to buy (D7). Until then: free server + step 1.3, and a regular database export once real gym data is in it.
+- [ ] **5.5** Privacy policy, account deletion, store forms.
+- [ ] **5.6** Phone checks for everything, including those still open in the other trackers.
+  Signed:
+
+## 4. Risks and rollback
+
+| Change | Risk | Safety |
+|---|---|---|
+| 1.1 session, 1.5 expiry | Users logged out or blocked by mistake | Backend first, still accepts current tokens; one commit per step, so each can be reverted |
+| 3.2 optional email | Index change on `users` | Dry run first; the old index can be rebuilt while no member without an email exists |
+| 3.4 two gyms | Touches login, auth and every member route | Only after the 1.6 test exists; the current gym is stored as a new field old code ignores |
+| 4.x UI | Something stops working while restyling | Looks only, existing tests must pass, small batches |
+
+Backend is deployed before the app each time. Tests use the in-memory database, never Atlas.
+
+## 5. Decisions (ritur0506, 27 Dec 2026)
+
+| # | Question | Answer |
+|---|---|---|
+| D1 | Plan ending 31 Dec: does 31 Dec still count? | **Yes**, stops at midnight |
+| D2 | Price change on a plan in use? | **Yes**, for future sales only |
+| D3 | Several plans of the same length? | **No.** Fixed choices when adding a plan: Monthly / 3 Months / 6 Months / 1 Year; the same ones show in Add member |
+| D4 | Member in two gyms: one login, one membership per gym? | **Yes** |
+| D5 | Member login? | **Mobile number, if the change isn't big; otherwise email.** Claude's proposal: accept both (step 3.2) |
+| D6 | First release on Android only? | **Yes**, but keep the iOS setup in the code ready |
+| D7 | Paid server and database? | **Later**, when about 20 demo gyms are ready to buy |
+
+## 6. Log
+
+- 27 Dec 2026: Plan written from ritur0506's 10 points after a read-only check of the app and backend. No code changed. Waiting for approval and D1–D7.
+- 27 Dec 2026: ritur0506 answered D1–D3 and D5–D7. Steps 1.4b, 2.2, 2.3, 5.4 and 5.5 updated.
+- 27 Dec 2026: D4 answered: yes. Phase 1 started; tracker moved to `working_on/`.
+- 27 Dec 2026: Step 1.1 built.
+  - **Backend** (new `utils/loginToken.js`; `authMiddleware.js`, `UserRoutes.js`, `userModel.js`, `authCacheHooks.js`): owner and member tokens last 30 days; a request with a token older than a day gets a new one in the `X-New-Token` header. Super admin stays at 7 days, not renewed. A password change raises `tokenVersion`, so all earlier tokens get 401. Existing tokens keep working; no migration.
+  - **App** (new `lib/network/session.dart`, `lib/session_end.dart`; `dio_client.dart`, `main.dart`): saves the renewed token, only over the token the request used, so a late answer can't undo a logout. A 401 clears the phone and opens the login page once with "Please log in again".
+  - **Tests:** `tests/loginSession.test.js` 12 (4 fail on the old code, as expected), backend **322/322**. `test/session_test.dart` 7; all app tests pass except the old template counter test. Analyzer: nothing new.
+  - **Deploy order:** backend first. **Rollback:** revert the commit; tokens already given out still work, but phones signed out by a password change could use their old token again until it expires.
+  - **Known:** after changing the password in the super admin web app, the next click asks for a new login (that app doesn't read the new header).
+- 27 Dec 2026: Step 1.1 approved for commit + push by ritur0506 (backend 9840d36 first, then the app). Live check on Render and the phone check are open.

@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'network/secure_storge.dart';
+import 'network/session.dart';
+import 'owner/features/expiredplan/presentation/cubit/expired_plan_cubit.dart';
+import 'owner/features/fee/cubit/transaction_details_cubit.dart';
+import 'owner/features/home/presentation/cubit/owner_dashboard_cubit.dart';
+import 'owner/features/member/presentation/cubit/member_cubit.dart';
+import 'user/features/home/presentation/cubit/user_dashboard_cubit.dart';
+import 'user/features/notification/presentation/cubit/user_notification_cubit.dart';
+
+final appNavigatorKey = GlobalKey<NavigatorState>();
+
+/// The login has ended (expired, or the password was changed on another phone):
+/// clears the same things as the owner's and the member's logout, then opens the
+/// login page with a short message.
+Future<void> showLoginAfterSessionEnd() async {
+  await SecureStorageService.clearAll();
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.clear();
+
+  final context = appNavigatorKey.currentContext;
+  if (context == null || !context.mounted) return; // the splash reads the empty storage
+
+  context.read<OwnerDashboardCubit>().clearDashboard();
+  context.read<MemberCubit>().clearMembers();
+  context.read<ExpiredPlanCubit>().clearMemberShip();
+  context.read<TransactionDetailsCubit>().clearTransaction();
+  context.read<UserDashboardCubit>().reset();
+  context.read<UserNotificationCubit>().reset();
+
+  final messenger = ScaffoldMessenger.of(context);
+  appNavigatorKey.currentState!.pushNamedAndRemoveUntil('/login', (_) => false);
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(const SnackBar(content: Text(Session.endedMessage)));
+}
