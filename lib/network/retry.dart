@@ -45,6 +45,8 @@ class RetryInterceptor extends Interceptor {
     if (isSafe(options) && attempt < waits.length) {
       await Future.delayed(waits[attempt]);
       options.extra[_attempt] = attempt + 1;
+      // A form with a file can be sent only once
+      if (options.data case final FormData form) options.data = form.clone();
       try {
         return handler.resolve(await dio().fetch(options));
       } on DioException catch (e) {

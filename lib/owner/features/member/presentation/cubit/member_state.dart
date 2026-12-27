@@ -27,12 +27,16 @@ class MemberLoaded extends MemberState {
   /// All members of the gym (from the server's pagination); null if unknown.
   final int? total;
 
+  /// Imported members who still need their login.
+  final int loginNotShared;
+
   const MemberLoaded({
     required this.members,
     required this.hasNextPage,
     required this.currentPage,
     this.isLoadingMore = false,
     this.total,
+    this.loginNotShared = 0,
   });
 
   MemberLoaded copyWith({
@@ -47,6 +51,7 @@ class MemberLoaded extends MemberState {
       currentPage: currentPage ?? this.currentPage,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       total: total,
+      loginNotShared: loginNotShared,
     );
   }
 }

@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open. Step 2.3 pushed 27 Dec; phone check open. Step 3.1 pushed 27 Dec; phone check open. Step 3.2 pushed 27 Dec; script on Atlas and phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open. Step 2.3 pushed 27 Dec; phone check open. Step 3.1 pushed 27 Dec; phone check open. Step 3.2 pushed 27 Dec, live on Render and script applied; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -101,7 +101,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - No ₹0 payment row for a new existing member; rows made earlier are hidden from Payments. A real sale of a ₹0 plan still shows.
   - No migration, no new package.
   *Tests:* added today with joining date 2023 → not inactive, no absences, then inactive after 7 days; a member who joined today gets no inactive message; plan required and kept after an end date change; failure at each step leaves nothing behind and a retry works; Payments list and totals.
-- [ ] **3.2 Easy login** (code done 27 Dec, script on Atlas and phone check open)**.** Log in with **mobile number or email**; email becomes optional. Each new member gets their own temporary password and sets a new one at first login. The owner shares the login on WhatsApp in one tap.
+- [ ] **3.2 Easy login** (code done 27 Dec, phone check open)**.** Log in with **mobile number or email**; email becomes optional. Each new member gets their own temporary password and sets a new one at first login. The owner shares the login on WhatsApp in one tap.
   *Plan (27 Dec, approved by ritur0506):*
   - **Login:** one field, "Mobile number or email", for owners and members. The older app and the super admin app keep sending `email`, which still works.
   - **Mobile numbers:** saved as 10 digits (+91, spaces and a leading 0 removed) and checked the same way, so one person can't be added twice in two spellings. If old data has one number on two logins, login by that number is refused with "use your email"; a read-only check lists them first.
@@ -113,7 +113,17 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - **Forgotten by a member:** "New temporary password" in the member's profile (own gym only); it signs out the member's phones. Owners' own "forgot password" stays in 5.3.
   - Existing logins and passwords keep working.
   *Tests:* login by mobile / email / +91 spelling; duplicate number in two spellings; limit and its end; two members without an email; first login; a reset by another gym's owner refused; index script on a copy with test data.
-- [ ] **3.3 Import from Excel / CSV, in the app.** Template → choose file → preview with an error per row → import. Needs name, mobile, plan and expiry; joining date and email are optional. Importing the same file twice adds nobody twice. The old script is retired.
+- [x] **3.3 Import from Excel / CSV, in the app.** Template → choose file → preview with an error per row → import. Needs name, mobile, plan and expiry; joining date and email are optional. Importing the same file twice adds nobody twice. The old script is retired.
+  *Plan (27 Dec, waiting for approval):*
+  - **File:** Excel (.xlsx) or CSV, up to 500 rows / 1 MB. The server reads it, so the rules live in one place.
+  - **Template:** made by the server for this gym, with its own plans as a dropdown. Columns: Name, Mobile, Plan, End date; optional: Joining date, Email.
+  - **Dates:** real Excel dates, or text read day first (15/03/2027, 15-3-27, 2027-03-15). Anything else is an error on that row, never a guess.
+  - **Check first:** nothing is saved. Shows "92 ready, 3 already added, 5 with a problem", and the row number and reason for each problem: no name, wrong mobile, number twice in the file, number already has a login, unknown plan, wrong date, end before joining.
+  - **Import:** only the ready rows, checked again, in one database transaction: all of them or none. Same rules as "existing member" (3.1): no payment row, not inactive, no absences.
+  - **Same file again:** numbers already in this gym are skipped, so a lost answer or a second tap adds nobody twice.
+  - **Logins:** an import makes no passwords (100 shown once would get lost). Imported members appear under "Login not shared"; "Share login" makes the temporary password then and opens WhatsApp, one member at a time. Sending to all at once needs WhatsApp's paid service.
+  - Until 3.4 a number that already has a login at another gym is a problem row; the text doesn't name the gym.
+  - New packages: `file_picker` (app), `exceljs` (backend); checked for known security problems before use. `scripts/bulkImportMembers.js` and its sample file are removed.
   *Tests:* 100 rows, bad dates, repeated numbers, failure halfway, same file twice.
 - [ ] **3.4 A member in two gyms.** One login, one membership **per gym**.
   - Gym B adds a known mobile number → a new membership on the same login. Gym A's records, payments and attendance stay with gym A.
@@ -260,3 +270,20 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** new `tests/easyLogin.test.js` 26; backend **522/522**. They need the new files, so they weren't run on the old code. The script test found that empty emails can only be removed after the old index is gone; fixed. App: new `easy_login_test.dart` 6; all pass except the old template counter test. Analyzer: nothing new.
   - **Order:** backend, then the script (dry run, look, apply), then the app. **Rollback:** the app and backend commits can be reverted while no member without an email exists; after that such members need one first.
   - **For 3.4:** a new temporary password changes the shared login, so an owner must not make one for a member of two gyms without a rule for it. **For 5.4:** add the store link to the shared message.
+- 27 Dec 2026: `migrateLoginIds.js` dry run on Atlas, right after the push: every number is 10 digits, no number on two logins, no empty email. Only the index has to be swapped (old one there, new one not yet: the new backend had not started). `--apply` waits for approval and for the new backend to be live.
+- 27 Dec 2026: The new backend is live on Render (its login text and its index were seen). `migrateLoginIds.js --apply` run on Atlas with ritur0506's approval: `email_1` dropped, `email_unique_if_present` in place, no records changed. A dry run after it confirms this. Members without an email can now be added.
+- 27 Dec 2026: Step 3.3 planned, no code.
+- 27 Dec 2026: Backend packages updated, a commit of its own before 3.3.
+  - `nodemailer` removed (no code used it), `mongoose` 9.13.6, `multer` 2.5.0, `npm audit fix`. In what runs on the server: 0 high or critical left, 7 moderate (`uuid` inside `firebase-admin`). Three critical ones remain in `mongodb-memory-server`, which only the tests use.
+  - `tests/helpers/db.js`: the new MongoDB driver loads `os` in a way Jest refuses, so the tests hand it over. The real server connects without it.
+  - **Tests:** backend **522/522** on the package update alone. **Rollback:** revert the commit, no data change.
+- 27 Dec 2026: Step 3.3 built as planned.
+  - **Backend:** `utils/memberImport.js` (template, reading, checking) and `routes/memberImportRoutes.js`: `GET /members/import/template`, `POST /members/import/check` (saves nothing), `POST /members/import` (reads and checks the same file again, adds the ready rows, all or none). Owner only, 1 MB, 500 rows. Excel (.xlsx) and CSV; dates are read day first. No payment is stored.
+  - **Logins:** an imported member has no password until the owner taps "Share login" (`needsLogin` on Member). `/members/all` returns `loginNotShared` and takes `?needsLogin=true`.
+  - **A number that already has a GymFlow login** (another gym, a removed member, an owner) is a problem row and is not imported; the text doesn't name the gym. Step 3.4 decides what happens to members of two gyms.
+  - **App:** import button in Members, `import_members_page.dart`, `share_logins_page.dart`, a banner while logins wait. The check is repeated while the server wakes up, the import isn't.
+  - **Packages:** app `file_picker` 11.0.3; backend `exceljs` 4.4.0 with newer `unzipper` and `uuid` set in `overrides`, because its own versions have known holes.
+  - **Removed:** `scripts/bulkImportMembers.js` and its sample file.
+  - **Tests:** backend **559/559** (new `tests/memberImport.test.js`, and the three routes in `gymSeparation`). They need the new files, so they weren't run on the old code; taking out any of the three owner filters makes a test fail (the gym one only after a test was added for it). On the real server code with a local database, 100 members took under a second. App: new `member_import_test.dart` 10; all pass except the old template counter test. Analyzer: nothing new. Android debug build passes with `file_picker`.
+  - **Not checked:** the file window, sharing and saving on a real phone; the template in Excel and Google Sheets themselves; iOS.
+  - **Deploy order:** backend first; the older app keeps working. **Rollback:** revert the commits; imported members stay and get a login with "New temporary password".

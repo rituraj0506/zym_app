@@ -84,6 +84,9 @@ class PaginationModel {
 
   final bool hasPrevPage;
 
+  /// Imported members whose login wasn't shared yet (only from /members/all).
+  final int loginNotShared;
+
   PaginationModel({
     this.totalMembers = 0,
     this.totalPages = 0,
@@ -91,6 +94,7 @@ class PaginationModel {
     this.limit = 10,
     this.hasNextPage = false,
     this.hasPrevPage = false,
+    this.loginNotShared = 0,
   });
 
   factory PaginationModel.fromJson(
@@ -132,6 +136,8 @@ class PaginationModel {
       json["hasPrevPage"]
       as bool? ??
           false,
+
+      loginNotShared: (json["loginNotShared"] as num?)?.toInt() ?? 0,
     );
   }
 

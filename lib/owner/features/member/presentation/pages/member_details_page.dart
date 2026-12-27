@@ -19,8 +19,10 @@ import '../cubit/search_member_cubit.dart';
 import '../cubit/search_member_state.dart';
 import '../../../../widgets/segmented_tabs.dart';
 import 'add_member_page.dart';
+import 'import_members_page.dart';
 import 'member_profile_sheet.dart';
 import 'member_tile.dart';
+import 'share_logins_page.dart';
 
 /// Owner's Members tab: search, All / Active / Not visiting with counts,
 /// and a compact list with quick call and WhatsApp.
@@ -122,6 +124,15 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
     if (added == true) memberCubit.getAllMembers(isRefresh: true);
   }
 
+  /// Import and "Share logins": both change the list and the counts.
+  Future<void> _openAndRefresh(Widget page) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    if (!mounted) return;
+    context.read<MemberCubit>().refreshMembers();
+    context.read<ActiveMemberCubit>().getActiveMembers(isRefresh: true);
+    context.read<InActiveMemberCubit>().getINActiveMembers(isRefresh: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isTablet = MediaQuery.of(context).size.width > 700;
@@ -147,6 +158,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
                         _searchField(),
                         const SizedBox(height: 14),
                         if (!isSearching) _segments(),
+                        if (!isSearching && selectedTab == 0) _loginsBanner(),
                         if (!isSearching && selectedTab == 2)
                           _notVisitingNote(),
                       ],
@@ -209,6 +221,17 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
             ],
           ),
         ),
+        IconButton.outlined(
+          tooltip: 'Import from Excel',
+          onPressed: () => _openAndRefresh(const ImportMembersPage()),
+          icon: const Icon(Icons.upload_file_rounded, size: 20),
+          color: AppColors.primary,
+          style: IconButton.styleFrom(
+            side: const BorderSide(color: AppColors.border),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: _openAddMember,
           icon: const Icon(Icons.add_rounded, size: 19),
@@ -285,6 +308,53 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
       ],
       selected: selectedTab,
       onChanged: _selectTab,
+    );
+  }
+
+  /// Imported members can't log in until they get their login.
+  Widget _loginsBanner() {
+    final waiting = context.select<MemberCubit, int>(
+      (c) => c.state is MemberLoaded ? (c.state as MemberLoaded).loginNotShared : 0,
+    );
+    if (waiting == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _openAndRefresh(const ShareLoginsPage()),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.key_rounded, size: 18, color: AppColors.primaryDark),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    waiting == 1 ? '1 member needs a login' : '$waiting members need a login',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                ),
+                const Text(
+                  'Share',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.primaryDark),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -377,7 +447,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
                 icon: Icons.groups_outlined,
                 title: 'No members yet',
                 message:
-                    'Add your first member to start tracking plans and attendance.',
+                    'Add your first member, or bring your whole list from Excel with the file button above.',
                 actionLabel: 'Add member',
                 onAction: _openAddMember,
               ),

@@ -70,6 +70,7 @@ class MemberCubit extends Cubit<MemberState> {
           currentPage: currentPage,
           isLoadingMore: false,
           total: response.pagination?.totalMembers,
+          loginNotShared: response.pagination?.loginNotShared ?? 0,
         ),
       );
     } catch (e) {

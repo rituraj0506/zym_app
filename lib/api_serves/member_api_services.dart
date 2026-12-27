@@ -11,6 +11,7 @@ class MemberApiServices {
   getAllMembers({
     required int page,
     int limit = 10,
+    bool needsLogin = false, // only imported members without a login
   }) async {
 
     try {
@@ -23,6 +24,7 @@ class MemberApiServices {
         queryParameters: {
           "page": page,
           "limit": limit,
+          if (needsLogin) "needsLogin": "true",
         },
       );
 

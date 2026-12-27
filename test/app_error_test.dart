@@ -17,6 +17,7 @@ import 'package:zymmanagement/api_serves/expiredplan_api_service.dart';
 import 'package:zymmanagement/api_serves/fee_details_api_service.dart';
 import 'package:zymmanagement/api_serves/manual_attendance_api_service.dart';
 import 'package:zymmanagement/api_serves/member_api_services.dart';
+import 'package:zymmanagement/api_serves/member_import_api_service.dart';
 import 'package:zymmanagement/api_serves/plan_api_services.dart';
 import 'package:zymmanagement/api_serves/renew_member_api_services.dart';
 import 'package:zymmanagement/api_serves/search_member_api_service.dart';
@@ -54,6 +55,9 @@ final calls = <String, Future<Object?> Function()>{
   'add member': () => MemberApiServices.addMember(formData: FormData()),
   'update member': () => MemberApiServices.updateMember(memberId: 'm', formData: FormData()),
   'search': () => SearchMemberApiService.searchMembers('a'),
+  'import template': MemberImportApiService.template,
+  'import check': () => MemberImportApiService.check(Uint8List(3), 'm.csv'),
+  'import': () => MemberImportApiService.run(Uint8List(3), 'm.csv'),
   'new password': () => MemberApiServices.newPassword('m'),
   'first password': () => ChangePasswordApiService.firstPassword(token: 't', temporaryPassword: 'a', newPassword: 'b'),
   'delete member': () => DeleteMemberApiServices.deleteMember(memberId: 'm'),
@@ -84,6 +88,11 @@ final calls = <String, Future<Object?> Function()>{
   'member home': UserDashboardApiServices.userProfileData,
   'member profile': UserProfileApiServices.userProfileData,
   'member notifications': () => UserNotificationApiService.getMyNotifications(),
+};
+
+const fileErrors = {
+  'receipt pdf': 'Could not get the receipt. Please try again.',
+  'import template': 'Could not get the template. Please try again.',
 };
 
 /// What the user sees when [call] fails.
@@ -137,24 +146,21 @@ void main() {
             method = o.method;
             return f.$1(o);
           });
-          final receipt404 = call == 'receipt pdf' && name == '404 page';
+          // Files: a 4xx answer has its own text
+          final file404 = name == '404 page' ? fileErrors[call] : null;
           final text = await shown(run);
           // An add or a renewal may still have gone through.
-          final unsure = name == 'timeout' && method != 'GET' && call != 'send notification';
+          final unsure = name == 'timeout' && method != 'GET' && !const {'send notification', 'import check'}.contains(call);
           expect(
             text,
-            receipt404
-                ? 'Could not get the receipt. Please try again.'
-                : unsure
-                ? AppError.notSure
-                : f.$2,
+            file404 ?? (unsure ? AppError.notSure : f.$2),
           );
         });
       });
     });
 
     calls.forEach((call, run) {
-      if (call == 'receipt pdf') return;
+      if (fileErrors.containsKey(call)) return;
       test('a 400 keeps the server\'s message: $call', () async {
         DioClient.dio.httpClientAdapter =
             FakeServer((_) => json({"success": false, "message": "Member not found"}, 400));
