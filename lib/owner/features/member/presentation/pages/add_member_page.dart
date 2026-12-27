@@ -133,7 +133,8 @@ class _AddMemberPageState
 
   bool get canEditPlan {
     if (!isEdit) return true;
-    if (widget.member?.isExistingMember == true) return false;
+    // Nothing was paid in the app for them: a wrong plan can be corrected.
+    if (widget.member?.isExistingMember == true) return true;
 
     final createdAt = widget.member?.createdAt;
 
@@ -1004,24 +1005,23 @@ class _AddMemberPageState
                     SizedBox(height: h(16)),
                   ],
 
-                  /// PLAN DROPDOWN (Shown for New Members only)
-                  if (!isExistingMember) ...[
-                    Column(
+                  /// PLAN
+                  Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: const [
+                          children: [
                             Text(
-                              "Membership Plan",
-                              style: TextStyle(
+                              isExistingMember ? "Current Plan" : "Membership Plan",
+                              style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xff374151),
                               ),
                             ),
-                            SizedBox(width: 3),
-                            Text(
+                            const SizedBox(width: 3),
+                            const Text(
                               "*",
                               style: TextStyle(
                                 fontSize: 14,
@@ -1115,7 +1115,6 @@ class _AddMemberPageState
                               }
 
                               if (isEdit && !canEditPlan) {
-                                final isExisting = widget.member?.isExistingMember == true;
                                 return Container(
                                   width: double.infinity,
                                   padding: const EdgeInsets.symmetric(
@@ -1154,7 +1153,7 @@ class _AddMemberPageState
                                               borderRadius: BorderRadius.circular(6),
                                             ),
                                             child: Text(
-                                              isExisting ? "Ongoing Plan" : "Locked",
+                                              "Locked",
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
@@ -1164,25 +1163,19 @@ class _AddMemberPageState
                                           ),
                                         ],
                                       ),
-                                      if (isExisting) ...[
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          "Plan duration is linked to Expiry Date. To change duration, edit the Plan Expiry Date below.",
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: Colors.grey.shade600,
-                                          ),
-                                        ),
-                                      ],
                                     ],
                                   ),
                                 );
                               }
 
+                              // A plan no longer offered isn't in the list: show its name.
+                              final offered = plans.any((p) => p.id == selectedPlanId);
+
                               return DropdownButtonFormField<String>(
-                                initialValue: selectedPlanId,
+                                key: ValueKey(isExistingMember),
+                                initialValue: offered ? selectedPlanId : null,
                                 decoration: InputDecoration(
-                                  hintText: "Select Plan",
+                                  hintText: selectedPlanName ?? "Select Plan",
                                   filled: true,
                                   fillColor: Colors.white,
                                   contentPadding: const EdgeInsets.symmetric(
@@ -1227,7 +1220,7 @@ class _AddMemberPageState
                                   });
                                 },
                                 validator: (value) {
-                                  if (!isExistingMember && (value == null || value.isEmpty)) {
+                                  if ((value == null || value.isEmpty) && (selectedPlanId ?? "").isEmpty) {
                                     return "Please select a plan";
                                   }
                                   return null;
@@ -1245,7 +1238,6 @@ class _AddMemberPageState
                         ),
                       ],
                     ),
-                  ],
 
                   if (isEdit && widget.member?.isExistingMember == true) ...[
                     SizedBox(height: h(16)),
@@ -1400,7 +1392,7 @@ class _AddMemberPageState
                                 );
                               }
                               else {
-                                if (!isExistingMember && (selectedPlanId == null || selectedPlanId!.isEmpty)) {
+                                if (selectedPlanId == null || selectedPlanId!.isEmpty) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text(

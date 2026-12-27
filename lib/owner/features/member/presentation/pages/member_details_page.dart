@@ -523,12 +523,9 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
       mobNo: phone,
       status: member.memberStatus,
       image: member.profilePhoto,
-      planName: member.isExistingMember
-          ? 'Existing membership'
-          : member.plan?.planName,
-      planMonths: member.isExistingMember
-          ? null
-          : member.plan?.durationInMonths,
+      planName: member.plan?.planName ??
+          (member.isExistingMember ? 'Existing membership' : null),
+      planMonths: member.plan?.durationInMonths,
       expiryDate: member.expiryDate,
       lastVisit: member.lastAttendanceDate,
       showLastVisit: showLastVisit,

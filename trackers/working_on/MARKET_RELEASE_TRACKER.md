@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open. Step 2.3 pushed 27 Dec; phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open. Step 2.3 pushed 27 Dec; phone check open. Step 3.1 pushed 27 Dec; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -92,7 +92,15 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
 ### Phase 3: Onboarding (points 3, 4)
 **Exit gate:** a file of 100 test members imports with correct plans and dates, none shows as inactive or absent for days before the import, and a member can move from gym A to gym B.
 
-- [ ] **3.1 Fix today's flow.** R9 and R10: count from the later of joining date and the date added to the app. R11: the owner picks the current plan, no guessing. R12: proper cleanup. R14: ₹0 import rows are left out of the Payments list.
+- [ ] **3.1 Fix today's flow** (code done 27 Dec, phone check open)**.** R9 and R10: count from the later of joining date and the date added to the app. R11: the owner picks the current plan, no guessing. R12: proper cleanup. R14: ₹0 import rows are left out of the Payments list.
+  *Plan (27 Dec, approved by ritur0506):*
+  - One shared "inactive" rule for the list and the notification: active, 7+ days since joining (or rejoining) **and** since being added to the app (`createdAt`, already stored), and no visit in 7 days. Found while planning: the notification has no joining check at all, so a member who joined today gets the "inactive" message too.
+  - Member home: absences count from the later of joining day, the day added and the 1st of the month.
+  - Adding an existing member: the owner must pick the current plan; the end date is still typed. No guess, and changing the end date later no longer changes the plan.
+  - `/add`: if a later step fails, the new login and member are removed, so trying again works.
+  - No ₹0 payment row for a new existing member; rows made earlier are hidden from Payments. A real sale of a ₹0 plan still shows.
+  - No migration, no new package.
+  *Tests:* added today with joining date 2023 → not inactive, no absences, then inactive after 7 days; a member who joined today gets no inactive message; plan required and kept after an end date change; failure at each step leaves nothing behind and a retry works; Payments list and totals.
 - [ ] **3.2 Easy login.** Log in with **mobile number or email**; email becomes optional. Each new member gets their own temporary password and sets a new one at first login. The owner shares the login on WhatsApp in one tap.
 - [ ] **3.3 Import from Excel / CSV, in the app.** Template → choose file → preview with an error per row → import. Needs name, mobile, plan and expiry; joining date and email are optional. Importing the same file twice adds nobody twice. The old script is retired.
   *Tests:* 100 rows, bad dates, repeated numbers, failure halfway, same file twice.
@@ -226,3 +234,11 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **App:** Plans shows the active members per plan and a "Not offered" list with "Offer again". Stopping the only plan warns first. The edit form says a new price counts from the next add or renewal. In the owner's member profile "Plan Price" is now "Plan price today", because it is not what the member paid.
   - **Tests:** backend **484/484**; 10 tests fail on the old code. Removing either owner filter in the new route makes a test fail. App: 3 new plan tests; all pass except the old template counter test. Analyzer: nothing new.
   - **Deploy order:** backend first; the older app keeps working. **Rollback:** revert the commits; no data change.
+- 27 Dec 2026: ritur0506 put the phone checks of 1.1-2.3 off for later (still needed before release). Debug APK build passes with 2.3. Step 3.1 planned, no code.
+- 27 Dec 2026: Step 3.1 built as planned.
+  - **Backend:** `inactiveFilter` in `utils/memberStatus.js` is used by the Inactive list and the "inactive" message. `/add` needs a plan for an existing member, stores no payment for them and removes what it made if a later step fails. Payment lists hide the earlier 0 rows by their fixed note.
+  - **Added to the plan:** the owner can correct an existing member's plan in Edit until the first renewal (the plan no longer follows the end date, so a wrong pick needs a way back). It changes neither the end date nor any payment.
+  - **App:** the plan is picked for existing members too ("Current Plan"); the Members list and the profile show it. A plan no longer offered is shown by name and kept on save.
+  - **Tests:** new `tests/existingMembers.test.js` 10, all fail on the old code; backend **494/494**. Older tests changed: existing members now send a plan (`istCalendarDates`, `gymSeparation`), and members with older visits get a matching "added" date (`ownerPanel`, `attendanceReadRoutes`). App: new `add_member_form_test.dart` 3; all pass except the old template counter test. Analyzer: nothing new.
+  - **Deploy order:** backend first. With the older app, adding an existing member then says "Please select the member's current plan". **Rollback:** revert the commits; no data change.
+  - `scripts/bulkImportMembers.js` still guesses the plan and stores 0 rows; it goes away in 3.3.

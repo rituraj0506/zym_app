@@ -263,8 +263,7 @@ class MemberProfileSheet extends StatelessWidget {
                   const SizedBox(height: 20),
 
                   // Membership & Plan Details Card
-                  _buildSectionHeader(
-                      member.isExistingMember ? "MEMBERSHIP DETAILS" : "MEMBERSHIP & PLAN"),
+                  _buildSectionHeader("MEMBERSHIP & PLAN"),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -281,7 +280,7 @@ class MemberProfileSheet extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        if (!member.isExistingMember) ...[
+                        if (member.plan != null) ...[
                           _buildInfoRow(
                             icon: Icons.card_membership_rounded,
                             label: "Current Plan",
