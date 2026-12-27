@@ -1,6 +1,6 @@
 // Plans list (active only, sorted, per month, stop offering asks first) and
-// the plan form (length, price, suggested name, confirm, goes back once after
-// saving, server errors kept on screen, edit note).
+// the plan form (fixed lengths, each once, named after the length; price, confirm,
+// goes back once after saving, server errors kept on screen, edit note).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,6 +8,7 @@ import 'package:zymmanagement/owner/features/plan/presentation/cubit/plan_state.
 import 'package:zymmanagement/owner/features/plan/presentation/pages/add_plan__page.dart';
 import 'package:zymmanagement/owner/features/plan/presentation/pages/plan_details_page.dart';
 import 'package:zymmanagement/owner/models/gym_plan_response.dart';
+import 'package:zymmanagement/owner/models/plan_choices.dart';
 
 import 'screens/plans_screen_test.dart';
 import 'screens/screenshot_helper.dart' show loadRealFonts;
@@ -43,8 +44,22 @@ Future<void> pumpForm(WidgetTester t, FakePlans cubit, {GymPlan? plan}) async {
   await t.pumpAndSettle();
 }
 
+/// planSample without the plans of these lengths.
+List<Map<String, dynamic>> without(List<int> months) =>
+    planSample.where((p) => !months.contains(p['durationInMonths'])).toList();
+
+ListTile choice(WidgetTester t, String name) => t.widget(find.widgetWithText(ListTile, name));
+
 void main() {
   setUpAll(loadRealFonts);
+
+  test('the label in Add member: old plans also show their length', () {
+    String label(String name, int months) => planLabel(GymPlan(planName: name, durationInMonths: months));
+    expect(label('Monthly', 1), 'Monthly');
+    expect(label('1 Year', 12), '1 Year');
+    expect(label('Summer Offer', 2), 'Summer Offer (2 mo)');
+    expect(label('Monthly', 3), 'Monthly (3 mo)');
+  });
 
   test('labels', () {
     expect(monthsLabel(1), '1 month');
@@ -118,7 +133,7 @@ void main() {
     });
 
     testWidgets('after saving a new plan, Back from the list goes home (no second list)', (t) async {
-      final cubit = FakePlans(planSample);
+      final cubit = FakePlans(without([6]));
       t.view.physicalSize = const Size(390, 1600) * 3;
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
@@ -140,13 +155,12 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Add plan'));
       await t.pumpAndSettle();
-      await t.tap(find.text('6 mo'));
       await t.enterText(find.byType(TextFormField).first, '6500');
       await t.tap(find.text('Create plan'));
       await t.pumpAndSettle();
       await t.tap(find.text('Create'));
       await t.pumpAndSettle();
-      expect(find.text('5 active plans'), findsOneWidget); // back on the list, reloaded
+      expect(find.text('4 active plans'), findsOneWidget); // back on the list, reloaded
       await t.pageBack();
       await t.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
@@ -154,48 +168,89 @@ void main() {
   });
 
   group('plan form', () {
-    testWidgets('length, price, suggested name and the confirm step', (t) async {
-      final cubit = FakePlans(planSample);
-      await pumpForm(t, cubit);
-      await t.tap(find.text('3 mo'));
-      await t.pump();
-      expect(find.text('3 months'), findsOneWidget);
+    testWidgets('each choice → its own name and months', (t) async {
+      for (final MapEntry(key: months, value: name) in planChoices.entries) {
+        final cubit = FakePlans(const []);
+        await pumpForm(t, cubit);
+        await t.tap(find.widgetWithText(ListTile, name));
+        await t.enterText(find.byType(TextFormField).first, '4000');
+        await t.pump();
+        await t.tap(find.text('Create plan'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Create'));
+        await t.pumpAndSettle();
+        expect(cubit.calls, ['create $name $months 4000']);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('no typed name and no other length', (t) async {
+      await pumpForm(t, FakePlans(const []));
+      expect(find.text('Plan name'), findsNothing);
+      expect(find.byType(TextFormField), findsNWidgets(2)); // price, description
+      expect(find.byType(ListTile), findsNWidgets(4));
+      expect(find.byIcon(Icons.add_rounded), findsNothing);
+    });
+
+    testWidgets('per-month price, and the confirm step asks first', (t) async {
+      final cubit = FakePlans(without([3, 6]));
+      await pumpForm(t, cubit); // 3 Months is the first free one
       await t.enterText(find.byType(TextFormField).first, '4000');
       await t.pump();
       expect(find.textContaining('\u20B91,333 / month'), findsOneWidget);
       await t.tap(find.text('Create plan'));
       await t.pumpAndSettle();
       expect(find.text('Create this plan?'), findsOneWidget);
-      expect(find.text('Quarterly'), findsWidgets); // name suggested from the length
       await t.tap(find.text('Go back'));
       await t.pumpAndSettle();
       expect(cubit.calls, isEmpty);
-
       await t.tap(find.text('Create plan'));
       await t.pumpAndSettle();
       await t.tap(find.text('Create'));
       await t.pumpAndSettle();
-      expect(cubit.calls, ['create Quarterly 3 4000']);
+      expect(cubit.calls, ['create 3 Months 3 4000']);
       expect(find.text('home'), findsOneWidget); // went back once
       expect(find.text('Plan created successfully'), findsOneWidget);
     });
 
-    testWidgets('the stepper goes 1..12 only', (t) async {
+    testWidgets('a length already in use shows "Added" and can\'t be chosen', (t) async {
+      final cubit = FakePlans(without([6, 12]));
+      await pumpForm(t, cubit);
+      expect(find.text('Added'), findsNWidgets(2));
+      expect(choice(t, 'Monthly').enabled, isFalse);
+      expect(choice(t, '1 Year').enabled, isTrue);
+      await t.tap(find.widgetWithText(ListTile, 'Monthly'), warnIfMissed: false);
+      await t.pump();
+      expect(choice(t, '6 Months').selected, isTrue);
+    });
+
+    testWidgets('all four added: says so, and nothing can be created', (t) async {
       await pumpForm(t, FakePlans(planSample));
-      final plus = find.widgetWithIcon(IconButton, Icons.add_rounded);
-      for (var i = 0; i < 14; i++) {
-        if (t.widget<IconButton>(plus).onPressed == null) break;
-        await t.tap(plus);
-        await t.pump();
-      }
-      expect(find.text('12 months'), findsOneWidget);
-      expect(t.widget<IconButton>(plus).onPressed, isNull);
-      final minus = find.widgetWithIcon(IconButton, Icons.remove_rounded);
-      expect(t.widget<IconButton>(minus).onPressed, isNotNull);
+      expect(find.textContaining('All plans are already added'), findsOneWidget);
+      expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Create plan')).onPressed, isNull);
+    });
+
+    testWidgets('an old 2-month plan and a stopped plan take no choice away', (t) async {
+      await pumpForm(t, FakePlans([
+        {'_id': 'o', 'planName': 'Summer Offer', 'durationInMonths': 2, 'price': 1, 'isActive': true},
+        {'_id': 's', 'planName': 'Monthly', 'durationInMonths': 1, 'price': 1, 'isActive': false},
+      ]));
+      expect(find.text('Added'), findsNothing);
+    });
+
+    testWidgets('plans can\'t be loaded: all choices are offered, the server decides', (t) async {
+      final cubit = FakePlans(const [], loadError: 'No internet connection');
+      await pumpForm(t, cubit);
+      await t.enterText(find.byType(TextFormField).first, '900');
+      await t.tap(find.text('Create plan'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Create'));
+      await t.pumpAndSettle();
+      expect(cubit.calls, ['create Monthly 1 900']);
     });
 
     testWidgets('price is required', (t) async {
-      final cubit = FakePlans(planSample);
+      final cubit = FakePlans(without([3]));
       await pumpForm(t, cubit);
       await t.tap(find.text('Create plan'));
       await t.pump();
@@ -204,9 +259,8 @@ void main() {
     });
 
     testWidgets('a server error (e.g. same length exists) keeps the form', (t) async {
-      final cubit = FakePlans(planSample, saveError: 'A plan for 3 month(s) already exists ("Quarterly").');
+      final cubit = FakePlans(without([3]), saveError: 'A plan for 3 month(s) already exists ("Quarterly").');
       await pumpForm(t, cubit);
-      await t.tap(find.text('3 mo'));
       await t.enterText(find.byType(TextFormField).first, '3900');
       await t.tap(find.text('Create plan'));
       await t.pumpAndSettle();
@@ -221,14 +275,15 @@ void main() {
       final quarterly = plansOf(planSample).data!.firstWhere((p) => p.id == 'p3');
       await pumpForm(t, cubit, plan: quarterly);
       expect(find.text('Edit plan'), findsOneWidget);
-      expect(find.textContaining('price and length can\'t be changed'), findsOneWidget);
+      expect(find.textContaining('length of a plan can\'t be changed'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, '4000'), findsOneWidget);
-      await t.enterText(find.widgetWithText(TextFormField, 'Quarterly'), 'Quarterly Plus');
+      expect(find.byType(ListTile), findsNothing); // no other length
+      await t.enterText(find.widgetWithText(TextFormField, '4000'), '4200');
       await t.tap(find.text('Save plan'));
       await t.pumpAndSettle();
       await t.tap(find.text('Save'));
       await t.pumpAndSettle();
-      expect(cubit.calls, ['update p3 Quarterly Plus 3 4000']);
+      expect(cubit.calls, ['update p3 Quarterly 3 4200']);
       expect(find.text('home'), findsOneWidget);
     });
 

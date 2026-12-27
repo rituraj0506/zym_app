@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../../theme/app_colors.dart';
 // PHOTO (disabled, see PHOTOS.md): import '../../../../../utils/image_helper.dart';
 import '../../../../models/gym_plan_response.dart';
+import '../../../../models/plan_choices.dart';
 import '../../../plan/presentation/cubit/plan_cubit.dart';
 import '../../../plan/presentation/cubit/plan_state.dart';
 import '../../../plan/presentation/pages/add_plan__page.dart';
@@ -390,7 +391,7 @@ class _AddMemberPageState
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                "You must create at least one membership plan (e.g. Monthly, Quarterly) before adding members.",
+                                "You must create at least one membership plan (e.g. Monthly, 3 Months) before adding members.",
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: Colors.amber.shade900,
@@ -1212,7 +1213,7 @@ class _AddMemberPageState
                                   return DropdownMenuItem<String>(
                                     value: plan.id,
                                     child: Text(
-                                      "${plan.planName ?? ''} - ₹${plan.price ?? 0} (${plan.durationInMonths ?? 1} mo)",
+                                      "${planLabel(plan)} - ₹${plan.price ?? 0}",
                                     ),
                                   );
                                 }).toList(),

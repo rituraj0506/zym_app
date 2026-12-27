@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:zymmanagement/theme/app_colors.dart';
 
 import '../../../../models/gym_plan_response.dart';
+import '../../../../models/plan_choices.dart';
 import '../cubit/plan_cubit.dart';
 import '../cubit/plan_state.dart';
 
@@ -15,8 +16,9 @@ final _rupees = NumberFormat.currency(
   decimalDigits: 0,
 );
 
-/// Create a plan, or edit one (opened with [plan]). After saving it goes
-/// back; the page that opened it reloads the plans.
+/// Create a plan, or edit one (opened with [plan]). A new plan is one of the fixed
+/// lengths, each once, and is named after it. After saving it goes back; the page
+/// that opened it reloads the plans.
 class AddPlanPage extends StatefulWidget {
   final GymPlan? plan;
 
@@ -30,31 +32,49 @@ class _AddPlanPageState extends State<AddPlanPage> {
   bool get isEdit => widget.plan != null;
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final planNameController = TextEditingController();
   final priceController = TextEditingController();
   final descriptionController = TextEditingController();
-  int months = 1;
   bool _saving = false;
 
-  static const _quickMonths = [1, 3, 6, 12];
+  /// The chosen length; null until the gym's plans are known (then the first free one).
+  int? months;
+
+  /// Lengths the gym already offers. Null while loading.
+  Set<int>? _used;
 
   @override
   void initState() {
     super.initState();
     if (isEdit) {
-      planNameController.text = widget.plan?.planName ?? '';
-      months = (widget.plan?.durationInMonths ?? 1).clamp(1, 12);
+      months = widget.plan?.durationInMonths ?? 1;
       priceController.text = widget.plan?.price?.toString() ?? '';
       descriptionController.text = widget.plan?.description ?? '';
+    } else {
+      // After the first frame: the page must be listening for the answer.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<PlanCubit>().getAllPlans();
+      });
     }
-    for (final c in [planNameController, priceController]) {
-      c.addListener(() => setState(() {}));
-    }
+    priceController.addListener(() => setState(() {}));
   }
+
+  void _plansLoaded(PlanDetailsLoaded state) {
+    final used = {
+      for (final p in state.plans.data ?? <GymPlan>[])
+        if (p.isActive != false) p.durationInMonths ?? 1,
+    };
+    setState(() {
+      _used = used;
+      if (months == null || used.contains(months)) {
+        months = planChoices.keys.where((m) => !used.contains(m)).firstOrNull;
+      }
+    });
+  }
+
+  bool get _allAdded => !isEdit && _used != null && planChoices.keys.every(_used!.contains);
 
   @override
   void dispose() {
-    planNameController.dispose();
     priceController.dispose();
     descriptionController.dispose();
     super.dispose();
@@ -62,23 +82,17 @@ class _AddPlanPageState extends State<AddPlanPage> {
 
   int? get _price => int.tryParse(priceController.text.trim());
 
-  /// Suggest a name from the length while the owner has not typed one.
-  String get _suggestedName => switch (months) {
-    1 => '1 Month',
-    3 => 'Quarterly',
-    6 => 'Half Yearly',
-    12 => 'Annual',
-    _ => '$months Months',
-  };
+  /// An older plan keeps its own name.
+  String get _name => widget.plan?.planName ?? planChoices[months] ?? '';
+
+  String get _length => months == 1 ? '1 month' : '$months months';
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    if (planNameController.text.trim().isEmpty) {
-      planNameController.text = _suggestedName;
-    }
-    if (!_formKey.currentState!.validate()) return;
+    final months = this.months;
+    if (!_formKey.currentState!.validate() || months == null) return;
 
-    final name = planNameController.text.trim();
+    final name = _name;
     final price = _price!;
     final description = descriptionController.text.trim();
 
@@ -98,7 +112,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${_rupees.format(price)} for ${months == 1 ? '1 month' : '$months months'}',
+              '${_rupees.format(price)} for $_length',
               style: const TextStyle(fontSize: 15),
             ),
             const SizedBox(height: 12),
@@ -150,6 +164,16 @@ class _AddPlanPageState extends State<AddPlanPage> {
   Widget build(BuildContext context) {
     return BlocListener<PlanCubit, PlanState>(
       listener: (context, state) {
+        if (!isEdit && !_saving) {
+          if (state is PlanDetailsLoaded) _plansLoaded(state);
+          // Not known which lengths are free: offer all, the server refuses a double.
+          if (state is PlanDetailsError && _used == null) {
+            setState(() {
+              _used = {};
+              months ??= planChoices.keys.first;
+            });
+          }
+        }
         if (!_saving) return;
         if (state is PlanCreateSuccess || state is PlanUpdateSuccess) {
           _saving = false;
@@ -199,53 +223,26 @@ class _AddPlanPageState extends State<AddPlanPage> {
                   children: [
                     if (isEdit)
                       _note(
-                        'If members are already on this plan, its price and length can\'t be '
-                        'changed (their records would no longer match). Create a new plan instead; '
-                        'you can still change the name and description.',
+                        'The length of a plan can\'t be changed. If members are already on this '
+                        'plan, its price can\'t be changed either.',
+                      ),
+                    if (_allAdded)
+                      _note(
+                        'All plans are already added. Go back to edit one, or stop offering it to add it again.',
                       ),
                     _card([
                       _label('Length'),
-                      Row(
-                        children: [
-                          for (final m in _quickMonths) ...[
-                            if (m != _quickMonths.first)
-                              const SizedBox(width: 8),
-                            Expanded(
-                              child: ChoiceChip(
-                                label: SizedBox(
-                                  width: double.infinity,
-                                  child: Text(
-                                    m == 1 ? '1 mo' : '$m mo',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                                selected: months == m,
-                                showCheckmark: false,
-                                labelPadding: EdgeInsets.zero,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                onSelected: (_) => setState(() => months = m),
-                                selectedColor: AppColors.primaryLight,
-                                backgroundColor: Colors.white,
-                                labelStyle: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: months == m
-                                      ? AppColors.primary
-                                      : AppColors.textPrimary,
-                                ),
-                                side: BorderSide(
-                                  color: months == m
-                                      ? AppColors.primary
-                                      : AppColors.border,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _monthsStepper(),
+                      if (isEdit)
+                        Text(
+                          _length,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        )
+                      else
+                        for (final m in planChoices.keys) _choice(m),
                       const SizedBox(height: 18),
                       _label('Price'),
                       TextFormField(
@@ -269,18 +266,6 @@ class _AddPlanPageState extends State<AddPlanPage> {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      _label('Plan name'),
-                      TextFormField(
-                        controller: planNameController,
-                        textCapitalization: TextCapitalization.words,
-                        maxLength: 40,
-                        style: const TextStyle(fontSize: 15),
-                        validator: (v) => (v ?? '').trim().isEmpty
-                            ? 'Enter a plan name'
-                            : null,
-                        decoration: _decoration(hint: _suggestedName),
-                      ),
-                      const SizedBox(height: 6),
                       _label('Description', optional: true),
                       TextFormField(
                         controller: descriptionController,
@@ -306,7 +291,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
               child: SizedBox(
                 height: 50,
                 child: FilledButton(
-                  onPressed: _saving ? null : _submit,
+                  onPressed: _saving || months == null ? null : _submit,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     disabledBackgroundColor: AppColors.primary.withValues(
@@ -341,48 +326,54 @@ class _AddPlanPageState extends State<AddPlanPage> {
     );
   }
 
-  Widget _monthsStepper() {
-    Widget btn(IconData icon, VoidCallback? onTap, String tip) =>
-        IconButton.outlined(
-          tooltip: tip,
-          onPressed: onTap,
-          icon: Icon(icon, size: 18),
-          style: IconButton.styleFrom(
-            side: const BorderSide(color: AppColors.border),
-          ),
-        );
-    return Row(
-      children: [
-        btn(
-          Icons.remove_rounded,
-          months > 1 ? () => setState(() => months--) : null,
-          'One month less',
-        ),
-        Expanded(
-          child: Text(
-            months == 1 ? '1 month' : '$months months',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
+  Widget _choice(int m) {
+    final added = _used?.contains(m) ?? false;
+    final selected = months == m;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected
+            ? AppColors.primaryLight
+            : added
+            ? AppColors.inputFill
+            : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? AppColors.primary : AppColors.border,
           ),
         ),
-        btn(
-          Icons.add_rounded,
-          months < 12 ? () => setState(() => months++) : null,
-          'One month more',
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          enabled: _used != null && !added,
+          selected: selected,
+          selectedColor: AppColors.primary,
+          onTap: () => setState(() => months = m),
+          leading: Icon(
+            added
+                ? Icons.check_circle_rounded
+                : selected
+                ? Icons.radio_button_checked_rounded
+                : Icons.radio_button_off_rounded,
+            size: 22,
+          ),
+          title: Text(
+            planChoices[m]!,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          trailing: added
+              ? const Text('Added', style: TextStyle(fontSize: 13))
+              : null,
         ),
-      ],
+      ),
     );
   }
 
   Widget _summary() {
     final price = _price;
-    final name = planNameController.text.trim().isEmpty
-        ? _suggestedName
-        : planNameController.text.trim();
+    final months = this.months;
+    if (months == null) return const SizedBox.shrink();
     final perMonth = (price != null && months > 1 && price > 0)
         ? '  \u00B7  ${_rupees.format((price / months).round())} / month'
         : '';
@@ -401,7 +392,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name,
+                  _name,
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
@@ -411,8 +402,8 @@ class _AddPlanPageState extends State<AddPlanPage> {
                 const SizedBox(height: 2),
                 Text(
                   price == null
-                      ? 'Enter a price  \u00B7  ${months == 1 ? '1 month' : '$months months'}'
-                      : '${_rupees.format(price)} for ${months == 1 ? '1 month' : '$months months'}$perMonth',
+                      ? 'Enter a price  \u00B7  $_length'
+                      : '${_rupees.format(price)} for $_length$perMonth',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,

@@ -80,7 +80,8 @@ void main() {
   final cases = <(String, Widget Function())>[
     ('plans', () => plansApp(FakePlans(planSample))),
     ('plans_empty', () => plansApp(FakePlans(const []))),
-    ('plan_new', () => plansApp(FakePlans(planSample), home: const AddPlanPage())),
+    ('plan_new', () => plansApp(FakePlans(planSample.take(2).toList()), home: const AddPlanPage())),
+    ('plan_new_all_added', () => plansApp(FakePlans(planSample), home: const AddPlanPage())),
     ('plan_edit', () => plansApp(FakePlans(planSample), home: AddPlanPage(plan: plansOf(planSample).data![2]))),
   ];
   for (final (name, make) in cases) {

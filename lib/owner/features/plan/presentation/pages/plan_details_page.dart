@@ -147,7 +147,7 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
             icon: Icons.card_membership_outlined,
             title: 'No plans yet',
             text:
-                'Create plans like "1 Month" or "Quarterly". You pick one when adding or renewing a member.',
+                'Add a Monthly, 3 Months, 6 Months or 1 Year plan. You pick one when adding or renewing a member.',
             action: ('Create a plan', () => _openForm()),
           );
         } else {
