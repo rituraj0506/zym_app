@@ -296,7 +296,7 @@ class MemberProfileSheet extends StatelessWidget {
                           const Divider(height: 20),
                           _buildInfoRow(
                             icon: Icons.payments_outlined,
-                            label: "Plan Price",
+                            label: "Plan price today",
                             value: "₹$planPrice",
                           ),
                           const Divider(height: 20),

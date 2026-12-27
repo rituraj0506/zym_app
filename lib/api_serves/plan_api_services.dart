@@ -141,16 +141,19 @@ class PlanApiServices {
   }
 
 
-  /// DISABLE PLAN
-  static Future<String> disablePlan({
-    required String id,
-  }) async {
+  /// STOP OFFERING A PLAN
+  static Future<String> disablePlan({required String id}) => _offer("disable", id);
+
+  /// OFFER A DISABLED PLAN AGAIN
+  static Future<String> enablePlan({required String id}) => _offer("enable", id);
+
+  static Future<String> _offer(String action, String id) async {
 
     try {
 
       final response =
       await DioClient.dio.put(
-        "/plans/disable/$id",
+        "/plans/$action/$id",
       );
 
       final data = response.data;
@@ -160,13 +163,13 @@ class PlanApiServices {
           data["success"] == true) {
 
         return data["message"] ??
-            "Plan Disabled Successfully";
+            "Plan updated";
 
       } else {
 
         throw Exception(
           data["message"] ??
-              "Failed to disable plan",
+              "Failed to $action plan",
         );
       }
 

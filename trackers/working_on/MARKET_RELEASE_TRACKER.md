@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built. Step 1.5 pushed 27 Dec; phone check open. Step 1.6 pushed 27 Dec; phone check open. Step 2.1 pushed 27 Dec; phone check open. Step 2.2 pushed 27 Dec; phone check open. Step 2.3 pushed 27 Dec; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -84,7 +84,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   *Tests:* text for in / out, switch off, voice failure ignored. *Manual:* real phone, silent mode, long names.
 - [ ] **2.2 Plan length (D3)** (code done 27 Dec, phone check open)**.** Adding a plan starts with a fixed choice: **Monthly / 3 Months / 6 Months / 1 Year**. No free length and no typed name: the name comes from the choice. One active plan per length, as today; a length already in use is shown as added. Add member, renew and rejoin list these same plans. Old plans with another length or name keep working for their members.
   *Tests:* each choice → right name and months; a used length can't be added twice; an old 2-month plan still shows and renews.
-- [ ] **2.3 Plan edit and disable.** Allow a price change for future sales (past payments keep their own amount); keep length locked once used. Allow clearing the description. Add a "Disabled" list with **Enable**, the member count per plan, and a warning before disabling the last plan.
+- [ ] **2.3 Plan edit and disable** (code done 27 Dec, phone check open)**.** Allow a price change for future sales (past payments keep their own amount); keep length locked once used. Allow clearing the description. Add a "Disabled" list with **Enable**, the member count per plan, and a warning before disabling the last plan.
   Enabling is refused while another active plan has the same length.
   *Tests:* old payments unchanged after a price change; disabled plan → existing members unaffected, not offered for add / renew; enable again.
   Signed:
@@ -221,3 +221,8 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Not changed:** `scripts/bulkImportMembers.js` still creates plans of any length; it is replaced in Phase 3.
   - **Tests:** backend **476/476** (11 new, all fail on the old code). App: `owner_plans_test.dart` updated for the new form, 19; all pass except the old template counter test. Analyzer: nothing new.
   - **Deploy order:** backend first. The older app's form still works for these four lengths. **Rollback:** revert the commits; no data change.
+- 27 Dec 2026: Step 2.3 built.
+  - **Backend:** the price of a used plan can change; every payment keeps its own amount. The length is locked once a member or a past payment uses the plan (receipts show it). An empty description clears it. New `PUT /plans/enable/:planId`: refused, naming the other plan, while an active plan has the same length or name. `/allplan` also returns `disabledPlans` and a `memberCount` (active members) per plan; `data` is still the active plans only.
+  - **App:** Plans shows the active members per plan and a "Not offered" list with "Offer again". Stopping the only plan warns first. The edit form says a new price counts from the next add or renewal. In the owner's member profile "Plan Price" is now "Plan price today", because it is not what the member paid.
+  - **Tests:** backend **484/484**; 10 tests fail on the old code. Removing either owner filter in the new route makes a test fail. App: 3 new plan tests; all pass except the old template counter test. Analyzer: nothing new.
+  - **Deploy order:** backend first; the older app keeps working. **Rollback:** revert the commits; no data change.

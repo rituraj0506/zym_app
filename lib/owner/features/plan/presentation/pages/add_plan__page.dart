@@ -116,9 +116,11 @@ class _AddPlanPageState extends State<AddPlanPage> {
               style: const TextStyle(fontSize: 15),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Please check the price and the length: members pay this amount when you add or renew them.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            Text(
+              isEdit
+                  ? 'Members pay this amount from the next time you add or renew them. Past payments stay as they are.'
+                  : 'Please check the price and the length: members pay this amount when you add or renew them.',
+              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -223,12 +225,12 @@ class _AddPlanPageState extends State<AddPlanPage> {
                   children: [
                     if (isEdit)
                       _note(
-                        'The length of a plan can\'t be changed. If members are already on this '
-                        'plan, its price can\'t be changed either.',
+                        'A new price counts from the next time you add or renew a member. '
+                        'Past payments stay as they are. The length can\'t be changed.',
                       ),
                     if (_allAdded)
                       _note(
-                        'All plans are already added. Go back to edit one, or stop offering it to add it again.',
+                        'All plans are already added. Go back to edit one.',
                       ),
                     _card([
                       _label('Length'),

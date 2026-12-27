@@ -45,23 +45,23 @@ class PlanUpdateError extends PlanState {
 }
 
 /// =========================
-/// DISABLE PLAN
+/// STOP OFFERING A PLAN, OR OFFER IT AGAIN
 /// =========================
 
-class PlanDisableLoading extends PlanState {}
+class PlanOfferLoading extends PlanState {}
 
-class PlanDisableSuccess extends PlanState {
+class PlanOfferSuccess extends PlanState {
 
   final String message;
 
-  PlanDisableSuccess(this.message);
+  PlanOfferSuccess(this.message);
 }
 
-class PlanDisableError extends PlanState {
+class PlanOfferError extends PlanState {
 
   final String message;
 
-  PlanDisableError(this.message);
+  PlanOfferError(this.message);
 }
 
 /// =========================

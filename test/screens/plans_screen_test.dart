@@ -13,14 +13,21 @@ import 'package:zymmanagement/theme/app_theme.dart';
 import 'screenshot_helper.dart';
 
 GymPlansResponse plansOf(List<Map<String, dynamic>> data) =>
-    GymPlansResponse.fromJson({'success': true, 'totalPlans': data.length, 'data': data});
+    GymPlansResponse.fromJson({
+      'success': true,
+      'totalPlans': data.length,
+      'data': [for (final p in data) if (p['isActive'] != false) p],
+      'disabledPlans': [for (final p in data) if (p['isActive'] == false) p],
+    });
 
 final planSample = [
   {'_id': 'p12', 'planName': 'Annual', 'durationInMonths': 12, 'price': 12000, 'isActive': true, 'description': 'Best value. Includes a diet chart every month.'},
-  {'_id': 'p1', 'planName': '1 Month', 'durationInMonths': 1, 'price': 1500, 'isActive': true},
+  {'_id': 'p1', 'planName': '1 Month', 'durationInMonths': 1, 'price': 1500, 'isActive': true, 'memberCount': 42},
   {'_id': 'p3', 'planName': 'Quarterly', 'durationInMonths': 3, 'price': 4000, 'isActive': true},
   {'_id': 'p6', 'planName': 'Half Yearly', 'durationInMonths': 6, 'price': 7000, 'isActive': true},
 ];
+
+final stoppedSample = {'_id': 'old', 'planName': 'Old Offer', 'durationInMonths': 2, 'price': 999, 'isActive': false, 'memberCount': 3};
 
 /// Plans from memory; create / update / disable recorded, success unless told.
 class FakePlans extends PlanCubit {
@@ -62,11 +69,24 @@ class FakePlans extends PlanCubit {
   @override
   Future<void> disablePlan({required String id}) async {
     calls.add('disable $id');
-    emit(PlanDisableLoading());
-    data = data.where((p) => p['_id'] != id).toList();
-    emit(PlanDisableSuccess('Plan disabled successfully'));
+    emit(PlanOfferLoading());
+    _offer(id, false);
+    emit(PlanOfferSuccess('Plan disabled successfully'));
     await getAllPlans();
   }
+
+  @override
+  Future<void> enablePlan({required String id}) async {
+    calls.add('enable $id');
+    emit(PlanOfferLoading());
+    if (saveError != null) return emit(PlanOfferError(saveError!));
+    _offer(id, true);
+    emit(PlanOfferSuccess('Plan enabled successfully'));
+    await getAllPlans();
+  }
+
+  void _offer(String id, bool on) =>
+      data = [for (final p in data) p['_id'] == id ? {...p, 'isActive': on} : p];
 }
 
 Widget plansApp(PlanCubit cubit, {Widget home = const PlanDetailsPage()}) => BlocProvider<PlanCubit>.value(
@@ -79,6 +99,7 @@ void main() {
 
   final cases = <(String, Widget Function())>[
     ('plans', () => plansApp(FakePlans(planSample))),
+    ('plans_stopped', () => plansApp(FakePlans([...planSample.take(2), stoppedSample]))),
     ('plans_empty', () => plansApp(FakePlans(const []))),
     ('plan_new', () => plansApp(FakePlans(planSample.take(2).toList()), home: const AddPlanPage())),
     ('plan_new_all_added', () => plansApp(FakePlans(planSample), home: const AddPlanPage())),

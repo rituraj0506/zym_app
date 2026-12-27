@@ -3,10 +3,14 @@ class GymPlansResponse {
   final int? totalPlans;
   final List<GymPlan>? data;
 
+  /// Plans no longer offered; they can be offered again.
+  final List<GymPlan> disabledPlans;
+
   GymPlansResponse({
     this.success,
     this.totalPlans,
     this.data,
+    this.disabledPlans = const [],
   });
 
   factory GymPlansResponse.fromJson(Map<String, dynamic> json) {
@@ -18,6 +22,9 @@ class GymPlansResponse {
           .map((e) => GymPlan.fromJson(e))
           .toList()
           : [],
+      disabledPlans: [
+        for (final p in json['disabledPlans'] as List? ?? []) GymPlan.fromJson(p),
+      ],
     );
   }
 
@@ -26,6 +33,7 @@ class GymPlansResponse {
       'success': success,
       'totalPlans': totalPlans,
       'data': data?.map((e) => e.toJson()).toList(),
+      'disabledPlans': disabledPlans.map((e) => e.toJson()).toList(),
     };
   }
 }
@@ -39,6 +47,9 @@ class GymPlan {
   final int? price;
   final String? description;
   final bool? isActive;
+
+  /// Members with an active membership on this plan; null from an older server.
+  final int? memberCount;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final int? v;
@@ -52,6 +63,7 @@ class GymPlan {
     this.price,
     this.description,
     this.isActive,
+    this.memberCount,
     this.createdAt,
     this.updatedAt,
     this.v,
@@ -67,6 +79,7 @@ class GymPlan {
       price: (json['price'] as num?)?.round(), // never crash on a decimal
       description: json['description'] as String?,
       isActive: json['isActive'] as bool?,
+      memberCount: (json['memberCount'] as num?)?.toInt(),
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'])
           : null,
@@ -87,6 +100,7 @@ class GymPlan {
       'price': price,
       'description': description,
       'isActive': isActive,
+      'memberCount': memberCount,
       'createdAt': createdAt?.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
       '__v': v,

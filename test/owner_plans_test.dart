@@ -79,18 +79,53 @@ void main() {
   });
 
   group('plans list', () {
-    testWidgets('active plans only, shortest first, with per-month price', (t) async {
-      await pumpList(t, FakePlans([
-        ...planSample,
-        {'_id': 'old', 'planName': 'Old Offer', 'durationInMonths': 2, 'price': 999, 'isActive': false},
-      ]));
+    testWidgets('active plans, shortest first, with per-month price', (t) async {
+      await pumpList(t, FakePlans(planSample));
       expect(find.text('4 active plans'), findsOneWidget);
-      expect(find.text('Old Offer'), findsNothing);
+      expect(find.text('Not offered'), findsNothing);
+      expect(find.text('42 active members'), findsOneWidget);
       expect(find.text('Inactive'), findsNothing); // the old always-0 counter is gone
       final y1 = t.getTopLeft(find.text('1 Month')).dy;
       final y12 = t.getTopLeft(find.text('Annual')).dy;
       expect(y1, lessThan(y12));
       expect(find.text('\u20B91,333 / month'), findsOneWidget);
+    });
+
+    testWidgets('a stopped plan is listed apart and can be offered again', (t) async {
+      final cubit = FakePlans([planSample[1], stoppedSample]);
+      await pumpList(t, cubit);
+      expect(find.text('1 active plan'), findsOneWidget);
+      expect(find.text('Not offered'), findsOneWidget);
+      expect(find.textContaining('3 active members'), findsOneWidget);
+      await t.tap(find.text('Offer again'));
+      await t.pumpAndSettle();
+      expect(cubit.calls, ['enable old']);
+      expect(find.text('2 active plans'), findsOneWidget);
+      expect(find.text('Not offered'), findsNothing);
+    });
+
+    testWidgets('a refused "Offer again" shows why; the list stays', (t) async {
+      final cubit = FakePlans([planSample[1], stoppedSample], saveError: 'You already offer "Monthly".');
+      await pumpList(t, cubit);
+      await t.tap(find.text('Offer again'));
+      await t.pumpAndSettle();
+      expect(find.text('You already offer "Monthly".'), findsOneWidget);
+      expect(find.text('Old Offer'), findsOneWidget);
+    });
+
+    testWidgets('stopping the only plan warns; then it can be offered again', (t) async {
+      final cubit = FakePlans([planSample[1]]);
+      await pumpList(t, cubit);
+      await t.tap(find.byTooltip('More'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Stop offering'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('This is your only plan'), findsOneWidget);
+      await t.tap(find.widgetWithText(FilledButton, 'Stop offering'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('No active plan'), findsOneWidget);
+      expect(find.text('Add plan'), findsOneWidget);
+      expect(find.text('Offer again'), findsOneWidget);
     });
 
     testWidgets('stop offering asks first, then disables and reloads', (t) async {
@@ -270,12 +305,12 @@ void main() {
       expect(find.text('New plan'), findsOneWidget);
     });
 
-    testWidgets('edit: filled in, with the in-use note, saves the changes', (t) async {
+    testWidgets('edit: filled in, says what a new price changes, saves', (t) async {
       final cubit = FakePlans(planSample);
       final quarterly = plansOf(planSample).data!.firstWhere((p) => p.id == 'p3');
       await pumpForm(t, cubit, plan: quarterly);
       expect(find.text('Edit plan'), findsOneWidget);
-      expect(find.textContaining('length of a plan can\'t be changed'), findsOneWidget);
+      expect(find.textContaining('Past payments stay as they are. The length can\'t be changed'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, '4000'), findsOneWidget);
       expect(find.byType(ListTile), findsNothing); // no other length
       await t.enterText(find.widgetWithText(TextFormField, '4000'), '4200');

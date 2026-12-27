@@ -40,14 +40,20 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
   /// The last loaded list, kept on screen while the cubit is busy with
   /// something else (saving, disabling, another page loading plans).
   List<GymPlan>? _plans;
+  List<GymPlan> _stopped = const [];
   String? _error;
 
   @override
   void initState() {
     super.initState();
     final s = context.read<PlanCubit>().state;
-    if (s is PlanDetailsLoaded) _plans = _active(s);
+    if (s is PlanDetailsLoaded) _take(s);
     context.read<PlanCubit>().getAllPlans();
+  }
+
+  void _take(PlanDetailsLoaded s) {
+    _plans = _active(s);
+    _stopped = s.plans.disabledPlans;
   }
 
   List<GymPlan> _active(PlanDetailsLoaded s) {
@@ -69,14 +75,30 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
   }
 
   Future<void> _confirmDisable(GymPlan plan) async {
+    final last = (_plans?.length ?? 0) <= 1;
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Stop offering "${plan.planName ?? 'this plan'}"?'),
-        content: const Text(
-          'It will no longer show when you add or renew members. Members already on '
-          'this plan keep their end dates. This cannot be undone; you can create '
-          'a new plan later.',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (last) ...[
+              const Text(
+                'This is your only plan. Without a plan you can\'t add or renew members.',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFDC2626),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            const Text(
+              'It will no longer show when you add or renew members. Members already on '
+              'this plan keep their end dates. You can offer it again later from this page.',
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -107,18 +129,18 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
       listener: (context, state) {
         if (state is PlanDetailsLoaded) {
           setState(() {
-            _plans = _active(state);
+            _take(state);
             _error = null;
           });
         }
         if (state is PlanDetailsError)
           setState(() => _error = _clean(state.message));
-        if (state is PlanDisableSuccess) {
+        if (state is PlanOfferSuccess) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(state.message)));
         }
-        if (state is PlanDisableError) {
+        if (state is PlanOfferError) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(_clean(state.message))));
@@ -127,10 +149,10 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
       builder: (context, state) {
         // Read the list from the state too: a load that finishes before this
         // page listens must still show.
-        if (state is PlanDetailsLoaded) _plans = _active(state);
+        if (state is PlanDetailsLoaded) _take(state);
         if (state is PlanDetailsError) _error = _clean(state.message);
         final plans = _plans;
-        final busy = state is PlanDisableLoading;
+        final busy = state is PlanOfferLoading;
 
         Widget body;
         if (plans == null && _error != null) {
@@ -142,7 +164,7 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
           );
         } else if (plans == null) {
           body = _loading();
-        } else if (plans.isEmpty) {
+        } else if (plans.isEmpty && _stopped.isEmpty) {
           body = _message(
             icon: Icons.card_membership_outlined,
             title: 'No plans yet',
@@ -158,7 +180,9 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
                 child: Text(
-                  '${plans.length} active ${plans.length == 1 ? 'plan' : 'plans'}',
+                  plans.isEmpty
+                      ? 'No active plan. Add one, or offer a stopped plan again, to add or renew members.'
+                      : '${plans.length} active ${plans.length == 1 ? 'plan' : 'plans'}',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,
@@ -170,6 +194,24 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _planCard(p),
                 ),
+              if (_stopped.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(2, 14, 2, 10),
+                  child: Text(
+                    'Not offered',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                for (final p in _stopped)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _stoppedCard(p, busy: busy),
+                  ),
+              ],
             ],
           );
         }
@@ -196,7 +238,7 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
                   )
                 : null,
           ),
-          floatingActionButton: (plans?.isNotEmpty ?? false)
+          floatingActionButton: plans != null && (plans.isNotEmpty || _stopped.isNotEmpty)
               ? FloatingActionButton.extended(
                   onPressed: () => _openForm(),
                   backgroundColor: AppColors.primary,
@@ -221,6 +263,57 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
           ),
         );
       },
+    );
+  }
+
+  String _members(int n) => switch (n) {
+    0 => 'No active members',
+    1 => '1 active member',
+    _ => '$n active members',
+  };
+
+  Widget _stoppedCard(GymPlan p, {required bool busy}) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: AppColors.inputFill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border.withValues(alpha: .7)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p.planName ?? 'Plan',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_rupees.format(p.price ?? 0)} for ${monthsLabel(p.durationInMonths)}'
+                  '${(p.memberCount ?? 0) > 0 ? '  \u00B7  ${_members(p.memberCount!)}' : ''}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => context.read<PlanCubit>().enablePlan(id: p.id ?? ''),
+            child: const Text('Offer again'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -311,6 +404,16 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
                       fontSize: 12.5,
                       color: Color(0xFF16A34A),
                       fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                if (p.memberCount != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    _members(p.memberCount!),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],

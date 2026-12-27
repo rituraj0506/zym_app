@@ -112,24 +112,25 @@ class PlanCubit extends Cubit<PlanState> {
   }
 
   /// =========================
-  /// DISABLE PLAN
+  /// STOP OFFERING A PLAN, OR OFFER IT AGAIN
   /// =========================
 
-  Future<void> disablePlan({
-    required String id,
-  }) async {
+  Future<void> disablePlan({required String id}) =>
+      _offer(() => PlanApiServices.disablePlan(id: id));
 
-    emit(PlanDisableLoading());
+  Future<void> enablePlan({required String id}) =>
+      _offer(() => PlanApiServices.enablePlan(id: id));
+
+  Future<void> _offer(Future<String> Function() change) async {
+
+    emit(PlanOfferLoading());
 
     try {
 
-      final message =
-      await PlanApiServices.disablePlan(
-        id: id,
-      );
+      final message = await change();
 
       emit(
-        PlanDisableSuccess(message),
+        PlanOfferSuccess(message),
       );
 
       await getAllPlans();
@@ -137,7 +138,7 @@ class PlanCubit extends Cubit<PlanState> {
     } catch (e) {
 
       emit(
-        PlanDisableError(
+        PlanOfferError(
           errorText(e),
         ),
       );

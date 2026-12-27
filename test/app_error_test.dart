@@ -61,6 +61,7 @@ final calls = <String, Future<Object?> Function()>{
   'expired': () => ExpiredPlanApiService.planExpired(page: 1, limit: 10),
   'plans': PlanApiServices.gymProfileData,
   'disable plan': () => PlanApiServices.disablePlan(id: 'p'),
+  'enable plan': () => PlanApiServices.enablePlan(id: 'p'),
   'owner dashboard': DashboardApiService.getDashBoardDetails,
   'gym profile': DashboardApiService.gymProfileData,
   'payments': () => TransactionDetailsApiService.transactionData(page: 1),
