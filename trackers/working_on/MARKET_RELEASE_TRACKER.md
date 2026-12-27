@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open. Steps 1.4 and 1.4b pushed 27 Dec; phone check open, iOS never built.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -69,9 +69,9 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   *Tests:* each error type → its exact text; a check that no cubit shows a raw `e.toString()`.
 - [ ] **1.3 Sleeping server** (code done 27 Dec, phone check open)**.** 60 s timeout, automatic retry for **reads only** (never for add, renew or send), saved data stays on screen, and "Connecting…" after a few seconds.
   *Tests:* slow server → cached data, no error; a POST is never repeated.
-- [ ] **1.4 One notification.** Listeners are set up once per app run and removed on logout. The banner id comes from the notification, so a repeat replaces it. Each send carries a request id, and the server ignores a second one.
+- [ ] **1.4 One notification** (code done 27 Dec, phone check open)**.** Listeners are set up once per app run and removed on logout. The banner id comes from the notification, so a repeat replaces it. Each send carries a request id, and the server ignores a second one.
   *Tests:* 3 × initialize → 1 banner; same request id twice → one push and one inbox row.
-- [ ] **1.4b iOS kept ready (D6).** Add the missing iOS notification settings (X4), and add iOS settings with every new package from now on. Building and testing on iPhone still needs a Mac, an Apple Developer account and an Apple push key.
+- [ ] **1.4b iOS kept ready (D6)** (settings added 27 Dec, never built on a Mac)**.** Add the missing iOS notification settings (X4), and add iOS settings with every new package from now on. Building and testing on iPhone still needs a Mac, an Apple Developer account and an Apple push key.
 - [ ] **1.5 Exact expiry.** Auth also checks the owner's subscription date. Edit owner with a future date lifts an **expiry** block but not a block by the admin (this needs a stored block reason).
   *Tests:* owner and member at 23:59 (works) and 00:00 IST (stopped) with the job off; edit vs admin block.
 - [ ] **1.6 Gym separation.** One table-driven test: gyms A and B with members, plans, payments, attendance and notifications. Every route is called with the other gym's token and ids. A new route without an entry fails the test. Any leak found is fixed here. Also on the phone: logout and session end don't clear every screen's memory (gym profile, plans, search, attendance, member fees; active / inactive members and the member's profile were fixed in 1.3), so another user on the same phone may briefly see the last one's data.
@@ -182,3 +182,11 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - Not changed: Attendance shows the error with Retry on a failed refresh (old "who is inside" data could mislead).
   - **Tests:** `test/sleeping_server_test.dart` 14; with the old cubits the owner home, member home and All members tests fail. All app tests pass except the old template counter test. Analyzer: nothing new.
   - **Rollback:** revert the app commit.
+- 27 Dec 2026: Steps 1.4 and 1.4b built.
+  - **App:** `FCMService` listens once per login and stops on logout / session end (session end also drops the device token, since the server can't be told). The banner id comes from the notification, so a repeat replaces it. Each send carries a `requestId`; the same text within 10 minutes of a send without an answer keeps its id, so a send is now safe to repeat.
+  - **Backend:** `requestId` on Notification with a unique partial index per owner (built at the next start; old rows have none). The same id again → success, no second push or inbox row. If saving the inbox fails, the send is undone so a retry works. Push carries `notificationId`, an Android tag and an iOS collapse id.
+  - **iOS:** notification settings (their absence stops the app at launch), foreground banners, permission macros in the Podfile, remote-notification mode, app name "GymFlow", encryption answer.
+  - **iOS still to do on a Mac:** `pod install`; Xcode → Signing & Capabilities → Push Notifications (needs the paid Apple account); the Apple push key in Firebase; a first build.
+  - **Tests:** backend **330/330** (4 new); on the old backend the "two at once" test fails, the other 3 guard behaviour that already worked or that the new id could break. App tests were not run against the old app code, `test/notification_once_test.dart` 7. All app tests pass except the old template counter test. Analyzer: nothing new.
+  - **Deploy order:** backend first. An older app without `requestId` still works. **Rollback:** revert the commits; the index can stay.
+  - **Found, for later:** one push call takes at most 500 devices, so a gym with more members with the app needs the send split into groups.

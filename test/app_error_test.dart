@@ -73,7 +73,7 @@ final calls = <String, Future<Object?> Function()>{
   'manual attendance': () => ManualAttendanceApiService.markManual(memberId: 'm'),
   'qr settings': SelfAttendanceApiService.getSettings,
   'change password': () => ChangePasswordApiService.changePassword(currentPassword: 'a', newPassword: 'b'),
-  'send notification': () => SendNotificationApiService.sendNotification(title: 't', message: 'm', targetType: 'all'),
+  'send notification': () => SendNotificationApiService.sendNotification(title: 't', message: 'm', targetType: 'all', requestId: 'r'),
   'notification history': () => SendNotificationApiService.getHistory(),
   'payment history': () => FeeDetailsApiService.memberPaymentHistory('m'),
   'receipt': () => FeeDetailsApiService.memberPaymentReceipt('p'),
@@ -137,7 +137,7 @@ void main() {
           final receipt404 = call == 'receipt pdf' && name == '404 page';
           final text = await shown(run);
           // An add or a renewal may still have gone through.
-          final unsure = name == 'timeout' && method != 'GET';
+          final unsure = name == 'timeout' && method != 'GET' && call != 'send notification';
           expect(
             text,
             receipt404

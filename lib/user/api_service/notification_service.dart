@@ -20,6 +20,12 @@ class NotificationService {
 
     const settings = InitializationSettings(
       android: androidSettings,
+      // Permission is asked after login (FCMService), not at the first launch.
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
     );
 
     await flutterLocalNotificationsPlugin.initialize(settings);
@@ -32,6 +38,7 @@ class NotificationService {
   }
 
   static Future<void> showNotification({
+    required int id,
     required String title,
     required String body,
   }) async {
@@ -43,13 +50,14 @@ class NotificationService {
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
+      onlyAlertOnce: true, // a repeat replaces the banner silently
     );
 
     final details = NotificationDetails(
       android: androidDetails,
+      iOS: const DarwinNotificationDetails(),
     );
 
-    final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
 
     await flutterLocalNotificationsPlugin.show(
       id,

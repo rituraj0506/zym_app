@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../network/secure_storge.dart';
 import 'api_service/fcm_api_service.dart';
+import 'api_service/fcm_service.dart';
 
 /// Signs the member out on this phone. Order matters:
 /// 1. stop push messages to this phone (needs the login token, so it goes first),
@@ -15,6 +16,7 @@ class MemberLogout {
     } catch (_) {
       // Offline or server down: still sign out on this phone.
     }
+    await FCMService.stop();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     await SecureStorageService.clearAll();

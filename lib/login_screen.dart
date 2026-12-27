@@ -6,7 +6,6 @@ import 'package:zymmanagement/network/dio_client.dart';
 import 'package:zymmanagement/network/retry.dart';
 import 'package:zymmanagement/network/secure_storge.dart';
 import 'package:zymmanagement/theme/app_colors.dart';
-import 'package:zymmanagement/user/api_service/fcm_service.dart';
 import 'package:zymmanagement/utils/support_helper.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -62,10 +61,6 @@ class _LoginScreenState extends State<LoginScreen> {
         await SecureStorageService.saveToken(token);
         await SecureStorageService.saveRole(role);
 
-        // Register FCM Token with backend for member
-        if (role != "owner") {
-          FCMService.initialize();
-        }
 
         if (!mounted) return;
 

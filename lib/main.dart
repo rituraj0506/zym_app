@@ -14,6 +14,7 @@ import 'package:zymmanagement/owner/features/sendnotification/presentation/cubit
 import 'package:zymmanagement/splash_screen.dart';
 import 'package:zymmanagement/theme/app_theme.dart';
 import 'package:zymmanagement/user/api_service/fcm_api_service.dart';
+import 'package:zymmanagement/user/api_service/fcm_service.dart';
 import 'package:zymmanagement/user/api_service/notification_service.dart';
 import 'package:zymmanagement/user/dashboard_container.dart';
 import 'package:zymmanagement/user/features/home/presentation/cubit/user_dashboard_cubit.dart';
@@ -52,6 +53,7 @@ Future<void> firebaseMessagingBackgroundHandler(
 
   if (message.notification == null && message.data.isNotEmpty) {
     await NotificationService.showNotification(
+      id: FCMService.notificationId(message),
       title: message.data['title'] ?? "Gym Notification",
       body: message.data['body'] ?? message.data['message'] ?? "",
     );

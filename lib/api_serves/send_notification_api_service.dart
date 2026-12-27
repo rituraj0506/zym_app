@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../network/dio_client.dart';
+import '../network/retry.dart';
 
 class OwnerNotificationHistoryItem {
   final String id;
@@ -37,15 +38,19 @@ class SendNotificationApiService {
     required String title,
     required String message,
     required String targetType,
+    required String requestId,
     List<String>? customMembers,
   }) async {
     try {
       final response = await DioClient.dio.post(
         "/notification/send",
+        // The server ignores a second send with the same requestId.
+        options: Options(extra: {...RetryInterceptor.safeToRepeat}),
         data: {
           "title": title,
           "message": message,
           "targetType": targetType,
+          "requestId": requestId,
           if (customMembers != null && customMembers.isNotEmpty)
             "customMembers": customMembers,
         },

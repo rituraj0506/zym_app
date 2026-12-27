@@ -10,6 +10,7 @@ import 'owner/features/home/presentation/cubit/owner_dashboard_cubit.dart';
 import 'owner/features/member/presentation/cubit/active_member_cubit.dart';
 import 'owner/features/member/presentation/cubit/inactive_member_cubit.dart';
 import 'owner/features/member/presentation/cubit/member_cubit.dart';
+import 'user/api_service/fcm_service.dart';
 import 'user/features/home/presentation/cubit/user_dashboard_cubit.dart';
 import 'user/features/notification/presentation/cubit/user_notification_cubit.dart';
 import 'user/features/profile/presentation/cubit/user_profile_cubit.dart';
@@ -23,6 +24,8 @@ Future<void> showLoginAfterSessionEnd() async {
   await SecureStorageService.clearAll();
   final prefs = await SharedPreferences.getInstance();
   await prefs.clear();
+
+  FCMService.stopAndForgetDevice().ignore();
 
   final context = appNavigatorKey.currentContext;
   if (context == null || !context.mounted) return; // the splash reads the empty storage
