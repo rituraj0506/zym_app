@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../api_service/user_dashboard_api_services.dart';
 import '../../../../model/user_dashboard_response.dart';
@@ -92,7 +93,7 @@ class UserDashboardCubit
 
         emit(
           UserDashboardError(
-            message: e.toString(),
+            message: errorText(e),
           ),
         );
       }

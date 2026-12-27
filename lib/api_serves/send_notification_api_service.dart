@@ -85,7 +85,7 @@ class SendNotificationApiService {
             .toList();
       }
 
-      return [];
+      throw Exception(data["message"] ?? "Failed to fetch notification history");
     } on DioException catch (e) {
       throw Exception(
         e.response?.data["message"] ??

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:zymmanagement/api_serves/send_notification_api_service.dart';
@@ -109,7 +110,7 @@ class _SendNotificationPageState extends State<SendNotificationPage>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _historyError = e.toString().replaceFirst("Exception: ", "");
+          _historyError = errorText(e);
           _isLoadingHistory = false;
         });
       }

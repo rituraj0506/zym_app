@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:http/http.dart' as http;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:zymmanagement/network/api_end_point.dart';
@@ -105,7 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
     } catch (e) {
-      showError(e.toString());
+      showError(errorText(e));
     }
 
     if (mounted) {

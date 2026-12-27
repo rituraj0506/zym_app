@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zymmanagement/api_serves/member_api_services.dart';
 import '../../../../models/member_response.dart';
@@ -74,20 +75,7 @@ class MemberCubit extends Cubit<MemberState> {
         ),
       );
     } catch (e) {
-      String errorMessage =
-      e.toString();
-
-      /// REMOVE EXCEPTION:
-      if (errorMessage.startsWith(
-        "Exception:",
-      )) {
-
-        errorMessage =
-            errorMessage.replaceFirst(
-              "Exception:",
-              "",
-            ).trim();
-      }
+      final errorMessage = errorText(e);
 
       emit(
         MemberError(
@@ -159,19 +147,7 @@ class MemberCubit extends Cubit<MemberState> {
       /// REFRESH MEMBER LIST
       await refreshMembers();
     } catch (e) {
-      String errorMessage =
-      e.toString();
-
-      if (errorMessage.startsWith(
-        "Exception:",
-      )) {
-
-        errorMessage =
-            errorMessage.replaceFirst(
-              "Exception:",
-              "",
-            ).trim();
-      }
+      final errorMessage = errorText(e);
 
       emit(
         MemberError(
@@ -231,19 +207,7 @@ class MemberCubit extends Cubit<MemberState> {
 
     } catch (e) {
 
-      String errorMessage =
-      e.toString();
-
-      if (errorMessage.startsWith(
-        "Exception:",
-      )) {
-
-        errorMessage =
-            errorMessage.replaceFirst(
-              "Exception:",
-              "",
-            ).trim();
-      }
+      final errorMessage = errorText(e);
 
       emit(
         MemberError(

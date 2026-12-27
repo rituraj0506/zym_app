@@ -1,5 +1,6 @@
 
 import 'package:dio/dio.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:zymmanagement/owner/models/member_payment_recipt.dart';
 
 import '../network/dio_client.dart';
@@ -89,6 +90,11 @@ class FeeDetailsApiService {
           ResponseType.bytes,
         ),
       );
+
+      // 4xx: the bytes are an error text, not a PDF.
+      if (response.statusCode != 200) {
+        throw const AppError("Could not get the receipt. Please try again.");
+      }
 
       return List<int>.from(
         response.data,

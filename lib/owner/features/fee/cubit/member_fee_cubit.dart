@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import '../../../../api_serves/fee_details_api_service.dart';
 import 'member_fee_state.dart';
 
@@ -29,7 +30,7 @@ class MemberFeeCubit extends Cubit<MemberFeeState> {
 
       emit(
         MemberFeeError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }
@@ -56,7 +57,7 @@ class MemberFeeCubit extends Cubit<MemberFeeState> {
 
       emit(
         MemberFeeError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }
@@ -115,7 +116,7 @@ class MemberFeeCubit extends Cubit<MemberFeeState> {
 
       emit(
         MemberFeeError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }

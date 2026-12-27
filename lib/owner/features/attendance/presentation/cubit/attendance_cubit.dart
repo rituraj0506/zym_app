@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 
 import '../../../../../api_serves/today_attendance_api_services.dart';
 
@@ -74,29 +75,10 @@ class AttendanceCubit
 
       emit(
         AttendanceError(
-          _getErrorMessage(e),
+          errorText(e),
         ),
       );
     }
   }
 
-  /// CLEAN ERROR MESSAGE
-  String _getErrorMessage(
-      dynamic error) {
-
-    final errorString =
-    error.toString();
-
-    if (errorString.startsWith(
-      "Exception: ",
-    )) {
-
-      return errorString.replaceFirst(
-        "Exception: ",
-        "",
-      );
-    }
-
-    return errorString;
-  }
 }

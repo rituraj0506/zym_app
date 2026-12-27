@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -65,7 +65,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
 
 - [ ] **1.1 Login session** (code done 27 Dec, phone check open)**.** Token lasts 30 days and is renewed automatically while the app is used. A 401 in one shared place clears the login and opens the login page with "Please log in again". A password change signs out other phones.
   *Tests:* renewal; expired token → login page once, even with several requests in flight; old token refused after a password change.
-- [ ] **1.2 Clean error messages.** One `AppError` helper replaces the ad-hoc handling in all services and cubits: no internet, server starting, server problem, or the server's own message. Raw 500 texts from the backend are replaced too.
+- [ ] **1.2 Clean error messages** (code done 27 Dec, phone check open)**.** One `AppError` helper replaces the ad-hoc handling in all services and cubits: no internet, server starting, server problem, or the server's own message. Raw 500 texts from the backend are replaced too.
   *Tests:* each error type → its exact text; a check that no cubit shows a raw `e.toString()`.
 - [ ] **1.3 Sleeping server.** 60 s timeout, automatic retry for **reads only** (never for add, renew or send), saved data stays on screen, and "Connecting…" after a few seconds.
   *Tests:* slow server → cached data, no error; a POST is never repeated.
@@ -167,3 +167,9 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Deploy order:** backend first. **Rollback:** revert the commit; tokens already given out still work, but phones signed out by a password change could use their old token again until it expires.
   - **Known:** after changing the password in the super admin web app, the next click asks for a new login (that app doesn't read the new header).
 - 27 Dec 2026: Step 1.1 approved for commit + push by ritur0506 (backend 9840d36 first, then the app). Live check on Render and the phone check are open.
+- 27 Dec 2026: Step 1.2 built.
+  - **App:** new `lib/network/app_error.dart` (`AppError`, `errorText()`). `DioClient` turns every connection problem, 5xx and non-JSON page into one of four plain texts and drops the server's body; every cubit and page uses `errorText(e)`. 4xx texts from the server are kept.
+  - **Backend:** new `middleware/hideServerErrors.js`: a 5xx answer gets a plain text, the real one goes to the server log (without the value of a duplicate key). Invalid JSON → 400 as JSON.
+  - **Bugs fixed on the way:** a failed receipt download (404 / 401) was saved as a PDF; a failed notification history looked like an empty one; member lists were printed to the phone's log, also in release builds.
+  - **Tests:** `test/app_error_test.dart`: 33 API calls × 5 failures + server texts kept + a check that no file shows a raw `e.toString()`. On the old code most of these fail. All app tests pass except the old template counter test. Backend **326/326** (4 new). Analyzer: nothing new.
+  - **Rollback:** revert the commits; no data change. App and backend can be deployed in any order.

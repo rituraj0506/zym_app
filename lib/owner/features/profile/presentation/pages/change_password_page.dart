@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import '../../../../../api_serves/change_password_api_service.dart';
 import '../../../../../theme/app_colors.dart';
 
@@ -114,7 +115,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      _showMessage(e.toString(), isError: true);
+      _showMessage(errorText(e), isError: true);
     } finally {
       if (mounted) {
         setState(() {

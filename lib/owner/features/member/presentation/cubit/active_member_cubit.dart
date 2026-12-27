@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 
 import '../../../../../api_serves/active_member_api_service.dart';
 import '../../../../../owner/models/active_member_response.dart';
@@ -115,7 +116,7 @@ class ActiveMemberCubit
 
       emit(
         ActiveMemberError(
-          e.toString(),
+          errorText(e),
         ),
       );
 

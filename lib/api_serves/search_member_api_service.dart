@@ -1,5 +1,6 @@
 
 import 'package:dio/dio.dart';
+import 'package:zymmanagement/network/app_error.dart';
 
 import '../network/dio_client.dart';
 import '../owner/models/search_member_response.dart';
@@ -20,7 +21,6 @@ class SearchMemberApiService {
         },
       );
 
-      print(response.data);
 
       /// SAFELY HANDLE RESPONSE
       if (response.data is! Map<String, dynamic>) {
@@ -47,35 +47,10 @@ class SearchMemberApiService {
         );
       }
 
-    } on DioException catch (e) {
-
-      print("DIO ERROR : ${e.response?.data}");
-
-      String? errorMessage =
-          "Something went wrong";
-
-      if (e.response?.data
-      is Map<String, dynamic>) {
-
-        errorMessage =
-            e.response?.data["message"]
-                ?.toString() ??
-                errorMessage;
-
-      } else if (e.response?.data
-      is String) {
-
-        errorMessage =
-            e.response?.data.toString();
-      }
-
-      throw Exception(errorMessage);
-
     } catch (e) {
 
-      print("ERROR : $e");
 
-      throw Exception(e.toString());
+      throw AppError.from(e);
     }
   }
 

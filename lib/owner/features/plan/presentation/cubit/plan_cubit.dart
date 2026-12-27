@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import '../../../../../api_serves/plan_api_services.dart';
 import 'plan_state.dart';
 
@@ -37,7 +38,7 @@ class PlanCubit extends Cubit<PlanState> {
 
       emit(
         PlanCreateError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }
@@ -64,7 +65,7 @@ class PlanCubit extends Cubit<PlanState> {
 
       emit(
         PlanDetailsError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }
@@ -104,7 +105,7 @@ class PlanCubit extends Cubit<PlanState> {
 
       emit(
         PlanUpdateError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }
@@ -137,7 +138,7 @@ class PlanCubit extends Cubit<PlanState> {
 
       emit(
         PlanDisableError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }

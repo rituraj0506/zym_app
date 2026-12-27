@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../../api_serves/dashboard_api_service.dart';
 import '../../../../models/owner_dashboard_response.dart';
@@ -69,12 +70,7 @@ class OwnerDashboardCubit extends Cubit<OwnerDashboardState> {
         ),
       );
     } catch (e) {
-      String errorMessage = e.toString();
-
-      /// REMOVE "Exception:"
-      if (errorMessage.startsWith("Exception:")) {
-        errorMessage = errorMessage.replaceFirst("Exception:", "").trim();
-      }
+      final errorMessage = errorText(e);
 
       if (keepDataOnError && state is OwnerDashboardLoaded) return;
 

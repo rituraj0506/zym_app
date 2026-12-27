@@ -63,17 +63,8 @@ class ManualAttendanceApiService {
 
     } on DioException catch (e) {
 
-      print(
-        "STATUS CODE : ${e.response?.statusCode}",
-      );
 
-      print(
-        "DIO ERROR : ${e.message}",
-      );
 
-      print(
-        "RESPONSE : ${e.response?.data}",
-      );
 
       final responseData =
           e.response?.data;

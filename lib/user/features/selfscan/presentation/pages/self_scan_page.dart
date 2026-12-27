@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../../../network/app_error.dart';
 import '../../../../../api_serves/self_attendance_api_service.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../../../utils/location_helper.dart';
@@ -80,7 +81,7 @@ class _SelfScanPageState extends State<SelfScanPage> {
     } on LocationProblem catch (p) {
       _showFailure("Location needed", p.message, canRetry: true, locationProblem: p.type);
     } catch (e) {
-      final err = e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{"message": e.toString()};
+      final err = e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{"message": errorText(e)};
       final t = selfScanErrorText(err);
       _showFailure(t.title, t.message, canRetry: t.canRetry);
     }

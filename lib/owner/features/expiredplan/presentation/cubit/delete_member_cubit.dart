@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 
 import '../../../../../api_serves/delete_member_api_services.dart';
 import 'delete_member_state.dart';
@@ -41,7 +42,7 @@ class DeleteMemberCubit
 
       emit(
         DeleteMemberError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }

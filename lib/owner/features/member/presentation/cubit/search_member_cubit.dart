@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import '../../../../../api_serves/search_member_api_service.dart';
 import 'search_member_state.dart';
 
@@ -45,7 +46,7 @@ class SearchMemberCubit
 
       emit(
         SearchMemberError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }

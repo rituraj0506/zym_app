@@ -1,6 +1,7 @@
 
 import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../api_service/user_profile_api_services.dart';
@@ -115,7 +116,7 @@ class UserProfileCubit
 
         emit(
           UserProfileError(
-            e.toString(),
+            errorText(e),
           ),
         );
       }

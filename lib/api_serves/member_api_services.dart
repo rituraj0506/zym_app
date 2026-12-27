@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:zymmanagement/network/app_error.dart';
 
 import '../network/dio_client.dart';
 import '../owner/models/member_response.dart';
@@ -24,7 +25,6 @@ class MemberApiServices {
         },
       );
 
-      print(response.data);
 
       /// SAFE RESPONSE
       if (response.data
@@ -51,10 +51,6 @@ class MemberApiServices {
 
     } on DioException catch (e) {
 
-      print(
-        "DIO ERROR : "
-            "${e.response?.data}",
-      );
 
       throw e.error ??
           e.response?.data["message"] ??
@@ -62,9 +58,8 @@ class MemberApiServices {
 
     } catch (e) {
 
-      print("ERROR : $e");
 
-      throw e.toString();
+      throw AppError.from(e);
     }
   }
 

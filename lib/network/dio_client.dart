@@ -1,175 +1,46 @@
 import 'package:dio/dio.dart';
-import 'session.dart';
-import 'api_end_point.dart';
+import 'package:flutter/foundation.dart';
 
-// class DioClient {
-//
-//   static final Dio dio = Dio(
-//
-//     BaseOptions(
-//       baseUrl: Apiendpoint.baseUrl,
-//
-//       connectTimeout: const Duration(seconds: 10),
-//
-//       receiveTimeout: const Duration(seconds: 10),
-//
-//       headers: {
-//         "Content-Type": "application/json",
-//       },
-//     ),
-//   )
-//
-//     ..interceptors.add(
-//
-//       InterceptorsWrapper(
-//
-//         onRequest: (options, handler) async {
-//
-//           final token =
-//           await SecureStorageService.getToken();
-//
-//           if (token != null) {
-//
-//             options.headers["Authorization"] =
-//             "Bearer $token";
-//           }
-//
-//           return handler.next(options);
-//         },
-//
-//         onError: (error, handler) {
-//
-//           print("DIO ERROR : ${error.response?.data}");
-//
-//           return handler.next(error);
-//         },
-//       ),
-//     );
-// }
+import 'api_end_point.dart';
+import 'app_error.dart';
+import 'session.dart';
 
 class DioClient {
-
   static final Dio dio = Dio(
-
     BaseOptions(
-
       baseUrl: Apiendpoint.baseUrl,
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 10),
 
-      connectTimeout:
-      const Duration(seconds: 10),
-
-      receiveTimeout:
-      const Duration(seconds: 10),
-
-      /// IMPORTANT
-      validateStatus: (status) {
-
-        return status != null &&
-            status < 500;
-      },
+      /// IMPORTANT: 4xx answers come back as a normal response with the server's
+      /// message; only 5xx and connection problems are errors.
+      validateStatus: (status) => status != null && status < 500,
     ),
   )
-
     ..interceptors.add(SessionInterceptor())
     ..interceptors.add(
-
       InterceptorsWrapper(
-
-        onError: (
-            error,
-            handler,
-            ) {
-
-          print(
-            "STATUS CODE : "
-                "${error.response?.statusCode}",
-          );
-
-          print(
-            "DIO ERROR : "
-                "${error.message}",
-          );
-
-          print(
-            "RESPONSE : "
-                "${error.response?.data}",
-          );
-
-          String errorMessage =
-              "Something went wrong";
-
-          /// INTERNET ERROR
-          if (error.type ==
-              DioExceptionType
-                  .connectionError) {
-
-            errorMessage =
-            "No internet connection";
+        // Our API always answers with a JSON object. Anything else is a page from the
+        // host or a Wi-Fi login page, so no screen has to handle it.
+        onResponse: (response, handler) {
+          if (response.requestOptions.responseType == ResponseType.json && response.data is! Map) {
+            response.data = <String, dynamic>{"success": false, "message": AppError.general};
           }
-
-          /// TIMEOUT
-          else if (error.type ==
-              DioExceptionType
-                  .connectionTimeout ||
-
-              error.type ==
-                  DioExceptionType
-                      .receiveTimeout ||
-
-              error.type ==
-                  DioExceptionType
-                      .sendTimeout) {
-
-            errorMessage =
-            "Server timeout";
+          handler.next(response);
+        },
+        // Every error leaves here with a text for the user, and without the server's
+        // body, so `e.message` is always safe to show.
+        onError: (error, handler) {
+          if (kDebugMode) {
+            debugPrint("API ${error.requestOptions.path}: ${error.type.name} ${error.response?.statusCode ?? ''}");
           }
-
-          /// SERVER ERROR
-          else if (error.response
-              ?.statusCode ==
-              500) {
-
-            errorMessage =
-            "Server error";
-          }
-
-          /// UNAUTHORIZED
-          else if (error.response
-              ?.statusCode ==
-              401) {
-
-            errorMessage =
-            "Session expired";
-          }
-
-          /// CUSTOM BACKEND MESSAGE
-          else if (error.response
-              ?.data !=
-              null &&
-              error.response!
-                  .data["message"] !=
-                  null) {
-
-            errorMessage =
-            error.response!
-                .data["message"];
-          }
-
-          return handler.reject(
-
+          final text = errorText(error);
+          handler.reject(
             DioException(
-
-              requestOptions:
-              error.requestOptions,
-
-              response:
-              error.response,
-
-              type:
-              error.type,
-
-              error:
-              errorMessage,
+              requestOptions: error.requestOptions,
+              type: error.type,
+              error: text,
+              message: text,
             ),
           );
         },

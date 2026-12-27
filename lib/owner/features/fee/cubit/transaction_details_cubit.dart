@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 
 import '../../../../api_serves/transaction_details_api_service.dart';
 import '../../../models/monthly_colllection_response.dart';
@@ -90,7 +91,7 @@ class TransactionDetailsCubit
     } catch (e) {
       emit(
         TransactionError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }

@@ -1,5 +1,6 @@
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import '../../../../../api_serves/attendance_by_date_api_service.dart';
 import '../../../../models/attendance_by_date_response.dart';
 import 'attendance_by_date_state.dart';
@@ -43,7 +44,7 @@ class AttendanceByDateCubit
 
       emit(
         AttendanceByDateError(
-          message: e.toString(),
+          message: errorText(e),
         ),
       );
     }

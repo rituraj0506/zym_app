@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 
 import 'package:zymmanagement/api_serves/renew_member_api_services.dart';
 
@@ -46,7 +47,7 @@ class RenewMemberCubit
 
       emit(
         RenewMemberError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }
@@ -77,7 +78,7 @@ class RenewMemberCubit
     } catch (e) {
       emit(
         RenewMemberError(
-          e.toString(),
+          errorText(e),
         ),
       );
     }

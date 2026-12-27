@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import '../../../../../api_serves/send_notification_api_service.dart';
 import 'send_notification_state.dart';
 
@@ -31,10 +32,7 @@ class SendNotificationCubit
     } catch (e) {
       emit(
         SendNotificationError(
-          e.toString().replaceFirst(
-            'Exception: ',
-            '',
-          ),
+          errorText(e),
         ),
       );
     }

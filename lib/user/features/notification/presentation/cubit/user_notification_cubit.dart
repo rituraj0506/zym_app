@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import '../../../../api_service/user_notification_api_service.dart';
 import '../../../../model/user_notification_response.dart';
 import 'user_notification_state.dart';
@@ -39,7 +40,7 @@ class UserNotificationCubit extends Cubit<UserNotificationState> {
     } catch (e) {
       emit(
         UserNotificationError(
-          e.toString().replaceFirst("Exception: ", ""),
+          errorText(e),
         ),
       );
     }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
+import 'package:zymmanagement/network/app_error.dart';
 import 'package:dio/dio.dart';
 
 import '../../../../../api_serves/dashboard_api_service.dart';
@@ -58,7 +59,7 @@ class GymProfileCubit extends Cubit<GymProfileState> {
 
       emit(GymProfileSuccess(message));
     } catch (e) {
-      emit(GymProfileError(e.toString()));
+      emit(GymProfileError(errorText(e)));
     }
   }
 
@@ -73,7 +74,7 @@ class GymProfileCubit extends Cubit<GymProfileState> {
 
       emit(GymProfileDataSuccess(response));
     } catch (e) {
-      emit(GymProfileError(e.toString()));
+      emit(GymProfileError(errorText(e)));
     }
   }
 
@@ -126,7 +127,7 @@ class GymProfileCubit extends Cubit<GymProfileState> {
 
       emit(GymProfileDataSuccess(response));
     } catch (e) {
-      emit(GymProfileError(e.toString()));
+      emit(GymProfileError(errorText(e)));
     }
   }
 }
