@@ -13,6 +13,8 @@ import '../../../../../network/secure_storge.dart';
 import '../../../../../theme/app_colors.dart';
 import '../../../home/presentation/cubit/owner_dashboard_cubit.dart';
 import '../../../home/presentation/cubit/owner_dashboard_state.dart';
+import '../../../member/presentation/cubit/active_member_cubit.dart';
+import '../../../member/presentation/cubit/inactive_member_cubit.dart';
 import '../../../member/presentation/cubit/member_cubit.dart';
 import '../../../selfscan/presentation/pages/gym_attendance_settings_page.dart';
 import '../cubit/gym_profile_cubit.dart';
@@ -103,6 +105,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
     /// CLEAR MEMBERS
     context.read<MemberCubit>().clearMembers();
+    context.read<ActiveMemberCubit>().reset();
+    context.read<InActiveMemberCubit>().reset();
 
     context.read<ExpiredPlanCubit>().clearMemberShip();
 

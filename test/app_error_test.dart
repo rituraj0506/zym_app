@@ -7,7 +7,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' show ClientException;
 
 import 'package:zymmanagement/api_serves/active_member_api_service.dart';
 import 'package:zymmanagement/api_serves/attendance_by_date_api_service.dart';
@@ -27,6 +26,7 @@ import 'package:zymmanagement/api_serves/today_attendance_api_services.dart';
 import 'package:zymmanagement/api_serves/transaction_details_api_service.dart';
 import 'package:zymmanagement/network/app_error.dart';
 import 'package:zymmanagement/network/dio_client.dart';
+import 'package:zymmanagement/network/retry.dart';
 import 'package:zymmanagement/user/api_service/user_dashboard_api_services.dart';
 import 'package:zymmanagement/user/api_service/user_notification_api_service.dart';
 import 'package:zymmanagement/user/api_service/user_profile_api_services.dart';
@@ -95,7 +95,11 @@ Future<String> shown(Future<Object?> Function() call) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    RetryInterceptor.startingWaits = const [Duration.zero];
+    RetryInterceptor.offlineWaits = const [Duration.zero];
+  });
 
   group('errorText', () {
     final cases = <(Object?, String)>[
@@ -103,7 +107,6 @@ void main() {
       ('Current password is incorrect', 'Current password is incorrect'),
       (const AppError('Hello'), 'Hello'),
       (const SocketException('Failed host lookup: zym-app-backend'), AppError.noInternet),
-      (ClientException('Connection closed'), AppError.noInternet),
       (TimeoutException('x'), AppError.slowServer),
       (const FormatException('Unexpected character <html>'), AppError.general),
       (TypeError(), AppError.general),
@@ -126,9 +129,23 @@ void main() {
     failures.forEach((name, f) {
       calls.forEach((call, run) {
         test('$name: $call', () async {
-          DioClient.dio.httpClientAdapter = FakeServer(f.$1);
+          var method = '';
+          DioClient.dio.httpClientAdapter = FakeServer((o) {
+            method = o.method;
+            return f.$1(o);
+          });
           final receipt404 = call == 'receipt pdf' && name == '404 page';
-          expect(await shown(run), receipt404 ? 'Could not get the receipt. Please try again.' : f.$2);
+          final text = await shown(run);
+          // An add or a renewal may still have gone through.
+          final unsure = name == 'timeout' && method != 'GET';
+          expect(
+            text,
+            receipt404
+                ? 'Could not get the receipt. Please try again.'
+                : unsure
+                ? AppError.notSure
+                : f.$2,
+          );
         });
       });
     });

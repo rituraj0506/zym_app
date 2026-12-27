@@ -20,6 +20,17 @@ class ActiveMemberCubit
 
   bool _isFetching = false;
 
+  ActiveMemberLoaded? _last;
+
+  /// On logout: the next owner on this phone must not see this list.
+  void reset() {
+    _page = 1;
+    _hasMore = true;
+    _members.clear();
+    _last = null;
+    emit(const ActiveMemberInitial());
+  }
+
   final List<MemberData> _members = [];
 
   List<MemberData> get members =>
@@ -34,23 +45,16 @@ class ActiveMemberCubit
       /// PREVENT MULTIPLE CALLS
       if (_isFetching) return;
 
-      /// REFRESH
-      if (isRefresh) {
-
-        _page = 1;
-
-        _hasMore = true;
-
-        _members.clear();
-      }
+      /// The old list is replaced only when the new one is here.
+      final page = isRefresh ? 1 : _page;
 
       /// STOP IF NO MORE DATA
-      if (!_hasMore) return;
+      if (!isRefresh && !_hasMore) return;
 
       _isFetching = true;
 
       /// FIRST PAGE LOADING
-      if (_page == 1) {
+      if (page == 1) {
 
         emit(
           const ActiveMemberLoading(),
@@ -70,11 +74,13 @@ class ActiveMemberCubit
       final response =
       await ActiveMemberApiService
           .getAllActiveMembers(
-        page: _page,
+        page: page,
       );
 
       final newMembers =
           response.data ?? [];
+
+      if (page == 1) _members.clear();
 
       /// DUPLICATE SAFE ADD
       for (final member
@@ -98,7 +104,7 @@ class ActiveMemberCubit
               false;
 
       emit(
-        ActiveMemberLoaded(
+        _last = ActiveMemberLoaded(
           members: List.from(
             _members,
           ),
@@ -109,13 +115,14 @@ class ActiveMemberCubit
 
       if (_hasMore) {
 
-        _page++;
+        _page = page + 1;
       }
 
     } catch (e) {
 
+      // A failed refresh keeps the list that was there.
       emit(
-        ActiveMemberError(
+        _last ?? ActiveMemberError(
           errorText(e),
         ),
       );

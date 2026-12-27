@@ -1,6 +1,6 @@
 # Market release: 10 points before launch
 
-**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open.
+**Status:** Phase 1 in progress. Step 1.1 built and tested 27 Dec 2026 and pushed; live and phone checks open. Step 1.2 pushed 27 Dec; phone check open. Step 1.3 pushed 27 Dec; phone check open.
 **Repos:** app `zym_app` (this repo) · backend `C:\Users\ritur\zym_backend` · super admin web `zym_super_admin`
 **Process:** `lib/WORKING_WITH_CLAUDE.md`. Every step below runs the 10-step flow and ships with tests.
 **Builds on:** `../working_on/FULL_FLOW_QA_TRACKER.md` (Phases A–C done, Phase D owner screens rebuilt 20 Dec).
@@ -67,14 +67,14 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   *Tests:* renewal; expired token → login page once, even with several requests in flight; old token refused after a password change.
 - [ ] **1.2 Clean error messages** (code done 27 Dec, phone check open)**.** One `AppError` helper replaces the ad-hoc handling in all services and cubits: no internet, server starting, server problem, or the server's own message. Raw 500 texts from the backend are replaced too.
   *Tests:* each error type → its exact text; a check that no cubit shows a raw `e.toString()`.
-- [ ] **1.3 Sleeping server.** 60 s timeout, automatic retry for **reads only** (never for add, renew or send), saved data stays on screen, and "Connecting…" after a few seconds.
+- [ ] **1.3 Sleeping server** (code done 27 Dec, phone check open)**.** 60 s timeout, automatic retry for **reads only** (never for add, renew or send), saved data stays on screen, and "Connecting…" after a few seconds.
   *Tests:* slow server → cached data, no error; a POST is never repeated.
 - [ ] **1.4 One notification.** Listeners are set up once per app run and removed on logout. The banner id comes from the notification, so a repeat replaces it. Each send carries a request id, and the server ignores a second one.
   *Tests:* 3 × initialize → 1 banner; same request id twice → one push and one inbox row.
 - [ ] **1.4b iOS kept ready (D6).** Add the missing iOS notification settings (X4), and add iOS settings with every new package from now on. Building and testing on iPhone still needs a Mac, an Apple Developer account and an Apple push key.
 - [ ] **1.5 Exact expiry.** Auth also checks the owner's subscription date. Edit owner with a future date lifts an **expiry** block but not a block by the admin (this needs a stored block reason).
   *Tests:* owner and member at 23:59 (works) and 00:00 IST (stopped) with the job off; edit vs admin block.
-- [ ] **1.6 Gym separation.** One table-driven test: gyms A and B with members, plans, payments, attendance and notifications. Every route is called with the other gym's token and ids. A new route without an entry fails the test. Any leak found is fixed here. Also on the phone: logout and session end don't clear every screen's memory (gym profile, plans, active / inactive members, search, attendance, member fees, member profile), so another user on the same phone may briefly see the last one's data.
+- [ ] **1.6 Gym separation.** One table-driven test: gyms A and B with members, plans, payments, attendance and notifications. Every route is called with the other gym's token and ids. A new route without an entry fails the test. Any leak found is fixed here. Also on the phone: logout and session end don't clear every screen's memory (gym profile, plans, search, attendance, member fees; active / inactive members and the member's profile were fixed in 1.3), so another user on the same phone may briefly see the last one's data.
   Signed:
 
 ### Phase 2: Daily use (points 1, 2)
@@ -173,3 +173,12 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Bugs fixed on the way:** a failed receipt download (404 / 401) was saved as a PDF; a failed notification history looked like an empty one; member lists were printed to the phone's log, also in release builds.
   - **Tests:** `test/app_error_test.dart`: 33 API calls × 5 failures + server texts kept + a check that no file shows a raw `e.toString()`. On the old code most of these fail. All app tests pass except the old template counter test. Backend **326/326** (4 new). Analyzer: nothing new.
   - **Rollback:** revert the commits; no data change. App and backend can be deployed in any order.
+- 27 Dec 2026: Step 1.3 built (app only).
+  - Timeouts: connect 20 s, answer 60 s (was 10 / 10). The app wakes the server as soon as it opens.
+  - New `lib/network/retry.dart`: a GET (and login) is repeated up to 3 times while the host answers 502 / 503 / 504, and once when the network drops. An add, renewal, edit or send is **never** repeated; if its answer doesn't arrive, the user reads "Please check if it was saved before you try again."
+  - New `lib/network/connection_status.dart`: a small bar, "Connecting to the server..." after 4 s, "Can't reach the server" when loading failed.
+  - Saved or loaded data stays when a refresh fails: owner home, member home, All / Active / Inactive members. Fixed on the way: the member home kept loading forever after a failed refresh.
+  - Login goes through `DioClient` like every other call.
+  - Not changed: Attendance shows the error with Retry on a failed refresh (old "who is inside" data could mislead).
+  - **Tests:** `test/sleeping_server_test.dart` 14; with the old cubits the owner home, member home and All members tests fail. All app tests pass except the old template counter test. Analyzer: nothing new.
+  - **Rollback:** revert the app commit.

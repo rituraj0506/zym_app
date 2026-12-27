@@ -129,6 +129,8 @@ class UserProfileCubit
 
   Future<void> clearProfileCache() async {
 
+    userProfileResponse = null;
+
     final prefs =
     await SharedPreferences
         .getInstance();

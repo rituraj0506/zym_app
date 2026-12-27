@@ -96,12 +96,23 @@ class UserDashboardCubit
             message: errorText(e),
           ),
         );
+      } else {
+
+        // Back from "loading" to what was there (a failed refresh used to load forever).
+        emit(
+          UserDashboardLoaded(
+            userDashboardData: userDashboardResponse!,
+          ),
+        );
       }
     }
   }
 
   /// FORGET THE SIGNED-OUT MEMBER'S DASHBOARD (logout)
-  void reset() => emit(UserDashboardInitial());
+  void reset() {
+    userDashboardResponse = null;
+    emit(UserDashboardInitial());
+  }
 
   /// CLEAR CACHE
   Future<void> clearDashboardCache()

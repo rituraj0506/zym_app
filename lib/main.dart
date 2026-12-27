@@ -19,6 +19,8 @@ import 'package:zymmanagement/user/dashboard_container.dart';
 import 'package:zymmanagement/user/features/home/presentation/cubit/user_dashboard_cubit.dart';
 import 'package:zymmanagement/user/features/profile/presentation/cubit/user_profile_cubit.dart';
 import 'network/secure_storge.dart';
+import 'network/connection_status.dart';
+import 'network/dio_client.dart';
 import 'network/session.dart';
 import 'session_end.dart';
 import 'owner/features/home/presentation/cubit/owner_dashboard_cubit.dart';
@@ -64,6 +66,7 @@ Future<void> main() async {
   await Firebase.initializeApp();
 
   Session.onEnded = showLoginAfterSessionEnd;
+  DioClient.wakeServer();
 
   await NotificationService.initialize();
 
@@ -201,6 +204,7 @@ class MyApp extends StatelessWidget {
 
       child: MaterialApp(
         navigatorKey: appNavigatorKey,
+        builder: (_, child) => ConnectionBar(child: child!),
         title: 'GymFlow',
         debugShowCheckedModeBanner:
         false,

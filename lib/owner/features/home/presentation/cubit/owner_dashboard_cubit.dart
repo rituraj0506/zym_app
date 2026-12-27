@@ -41,9 +41,9 @@ class OwnerDashboardCubit extends Cubit<OwnerDashboardState> {
 
   /// Reloads in the background (e.g. back from a renewal) and keeps the
   /// numbers on screen if the network fails.
-  Future<void> refreshQuietly() => getDashboardData(keepDataOnError: true);
+  Future<void> refreshQuietly() => getDashboardData();
 
-  Future<void> getDashboardData({bool keepDataOnError = false}) async {
+  Future<void> getDashboardData() async {
     try {
       /// ONLY SHOW LOADER
       /// IF DATA NOT AVAILABLE
@@ -72,7 +72,8 @@ class OwnerDashboardCubit extends Cubit<OwnerDashboardState> {
     } catch (e) {
       final errorMessage = errorText(e);
 
-      if (keepDataOnError && state is OwnerDashboardLoaded) return;
+      // Numbers already on screen (also saved ones) stay.
+      if (state is OwnerDashboardLoaded) return;
 
       emit(OwnerDashboardError(errorMessage));
     }

@@ -20,6 +20,17 @@ class InActiveMemberCubit
 
   bool _isFetching = false;
 
+  InActiveMemberLoaded? _last;
+
+  /// On logout: the next owner on this phone must not see this list.
+  void reset() {
+    _page = 1;
+    _hasMore = true;
+    _members.clear();
+    _last = null;
+    emit(const InActiveMemberInitial());
+  }
+
   final List<MemberData> _members = [];
 
   List<MemberData> get members =>
@@ -34,23 +45,16 @@ class InActiveMemberCubit
       /// PREVENT MULTIPLE API CALLS
       if (_isFetching) return;
 
-      /// REFRESH
-      if (isRefresh) {
-
-        _page = 1;
-
-        _hasMore = true;
-
-        _members.clear();
-      }
+      /// The old list is replaced only when the new one is here.
+      final page = isRefresh ? 1 : _page;
 
       /// STOP IF NO MORE DATA
-      if (!_hasMore) return;
+      if (!isRefresh && !_hasMore) return;
 
       _isFetching = true;
 
       /// FIRST LOADING
-      if (_page == 1) {
+      if (page == 1) {
 
         emit(
           const InActiveMemberLoading(),
@@ -70,11 +74,13 @@ class InActiveMemberCubit
       final response =
       await ActiveMemberApiService
           .getAllINActiveMembers(
-        page: _page,
+        page: page,
       );
 
       final newMembers =
           response.data ?? [];
+
+      if (page == 1) _members.clear();
 
       /// SAFE ADD (NO DUPLICATES)
       for (final member
@@ -98,7 +104,7 @@ class InActiveMemberCubit
               false;
 
       emit(
-        InActiveMemberLoaded(
+        _last = InActiveMemberLoaded(
 
           members: List.from(
             _members,
@@ -118,13 +124,14 @@ class InActiveMemberCubit
       /// NEXT PAGE
       if (_hasMore) {
 
-        _page++;
+        _page = page + 1;
       }
 
     } catch (e) {
 
+      // A failed refresh keeps the list that was there.
       emit(
-        InActiveMemberError(
+        _last ?? InActiveMemberError(
           errorText(e),
         ),
       );

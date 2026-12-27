@@ -3,14 +3,22 @@ import 'package:flutter/foundation.dart';
 
 import 'api_end_point.dart';
 import 'app_error.dart';
+import 'retry.dart';
 import 'session.dart';
 
 class DioClient {
+  /// Wakes a sleeping server while the splash or login page is up.
+  static void wakeServer() {
+    dio.get(Apiendpoint.imageBaseUrl).ignore();
+  }
+
   static final Dio dio = Dio(
     BaseOptions(
       baseUrl: Apiendpoint.baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
+
+      // The free server sleeps when idle and needs 30-60 s to answer again.
+      connectTimeout: const Duration(seconds: 20),
+      receiveTimeout: const Duration(seconds: 60),
 
       /// IMPORTANT: 4xx answers come back as a normal response with the server's
       /// message; only 5xx and connection problems are errors.
@@ -18,6 +26,7 @@ class DioClient {
     ),
   )
     ..interceptors.add(SessionInterceptor())
+    ..interceptors.add(RetryInterceptor(() => dio))
     ..interceptors.add(
       InterceptorsWrapper(
         // Our API always answers with a JSON object. Anything else is a page from the

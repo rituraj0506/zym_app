@@ -2,13 +2,15 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:http/http.dart' show ClientException;
+
+import 'retry.dart';
 
 /// An error with a text that can be shown to the user.
 class AppError implements Exception {
   static const noInternet = "No internet connection. Please check it and try again.";
   static const slowServer = "The server is taking too long to answer. Please try again in a minute.";
   static const serverStarting = "The server is starting. Please try again in a minute.";
+  static const notSure = "The server didn't answer in time. Please check if it was saved before you try again.";
   static const general = "Something went wrong. Please try again.";
 
   final String message;
@@ -19,7 +21,7 @@ class AppError implements Exception {
   factory AppError.from(Object? error) {
     if (error is AppError) return error;
     if (error is DioException) return AppError(_dioText(error));
-    if (error is SocketException || error is ClientException) return const AppError(noInternet);
+    if (error is SocketException) return const AppError(noInternet);
     if (error is TimeoutException) return const AppError(slowServer);
 
     var text = "";
@@ -36,9 +38,11 @@ class AppError implements Exception {
       case DioExceptionType.connectionError:
         return noInternet;
       case DioExceptionType.connectionTimeout:
+        return slowServer;
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return slowServer;
+        // The server may still finish an add, a renewal or a send.
+        return RetryInterceptor.isSafe(e.requestOptions) ? slowServer : notSure;
       default:
         if (e.error is SocketException) return noInternet;
         // The host answers these while our server wakes up or restarts.

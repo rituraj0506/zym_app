@@ -1,10 +1,9 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:zymmanagement/network/app_error.dart';
-import 'package:http/http.dart' as http;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:zymmanagement/network/api_end_point.dart';
+import 'package:dio/dio.dart';
+import 'package:zymmanagement/network/dio_client.dart';
+import 'package:zymmanagement/network/retry.dart';
 import 'package:zymmanagement/network/secure_storge.dart';
 import 'package:zymmanagement/theme/app_colors.dart';
 import 'package:zymmanagement/user/api_service/fcm_service.dart';
@@ -45,25 +44,16 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final url = Uri.parse(
-        "${Apiendpoint.baseUrl}/users/login",
-      );
-
-      final response = await http.post(
-        url,
-
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/json",
-        },
-
-        body: jsonEncode({
+      final response = await DioClient.dio.post(
+        "/users/login",
+        options: Options(extra: {...RetryInterceptor.safeToRepeat}),
+        data: {
           "email": emailController.text.trim(),
           "password": passwordController.text.trim(),
-        }),
+        },
       );
 
-      final decoded = jsonDecode(response.body);
+      final decoded = response.data;
 
       if (response.statusCode == 200) {
         final token = decoded["token"];

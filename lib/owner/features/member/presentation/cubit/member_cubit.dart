@@ -31,15 +31,12 @@ class MemberCubit extends Cubit<MemberState> {
 
     isLoading = true;
 
+    // The old list is replaced only when the new one is here.
+    final page = state is MemberInitial || isRefresh ? 1 : currentPage;
+
     try {
       if (state is MemberInitial || isRefresh) {
         emit(const MemberLoading());
-
-        currentPage = 1;
-
-        hasNextPage = true;
-
-        allMembers.clear();
       } else if (state is MemberLoaded) {
         emit(
           (state as MemberLoaded).copyWith(
@@ -50,19 +47,20 @@ class MemberCubit extends Cubit<MemberState> {
 
       final MembersResponseModel response =
       await MemberApiServices.getAllMembers(
-        page: currentPage,
+        page: page,
       );
 
       final List<MemberData> newMembers =
           response.data;
 
+      if (page == 1) allMembers.clear();
       allMembers.addAll(newMembers);
 
       hasNextPage =
           response.pagination?.hasNextPage ?? false;
 
       if (hasNextPage) {
-        currentPage++;
+        currentPage = page + 1;
       }
 
       emit(
