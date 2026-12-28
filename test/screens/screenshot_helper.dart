@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 final String? screenshotDir = Platform.environment['SCREENSHOT_DIR'];
 
-/// Flutter SDK fonts: Roboto (what phones show for the theme's missing "Poppins")
+/// The app's font, and from the Flutter SDK Roboto
 /// and the Material icons.
 Future<void> loadRealFonts() async {
   final sdk = Platform.environment['FLUTTER_ROOT'] ?? r'C:\flutter';
@@ -19,7 +19,15 @@ Future<void> loadRealFonts() async {
   Future<ByteData> read(String name) async =>
       ByteData.view((await File('$dir/$name').readAsBytes()).buffer);
 
-  for (final family in ['Roboto', 'Poppins']) {
+  final manrope = FontLoader('Manrope');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+    manrope.addFont(File('asset/fonts/Manrope-$w.ttf')
+        .readAsBytes()
+        .then((b) => ByteData.view(b.buffer)));
+  }
+  await manrope.load();
+
+  for (final family in ['Roboto']) {
     final loader = FontLoader(family);
     for (final f in ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf', 'roboto-black.ttf']) {
       loader.addFont(read(f));

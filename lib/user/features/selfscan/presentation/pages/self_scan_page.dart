@@ -196,7 +196,7 @@ class _SelfScanPageState extends State<SelfScanPage> {
                     _hint ?? "Point the camera at the attendance QR at your gym",
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _hint == null ? Colors.white : AppColors.warning,
+                      color: _hint == null ? Colors.white : AppColors.warningOnDark,
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                     ),

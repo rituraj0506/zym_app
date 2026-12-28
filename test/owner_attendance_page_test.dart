@@ -157,7 +157,7 @@ void main() {
       final day = DateTime(2026, 12, 18);
       final cubit = await pumpDay(t, day, sampleVisits);
       expect(cubit.days.single, day);
-      expect(find.text('Friday, 18 December 2026'), findsOneWidget);
+      expect(find.text('Fri, 18 Dec 2026'), findsOneWidget);
       expect(find.text('7 check-ins  \u00B7  4 without check-out'), findsOneWidget);
       expect(find.text('No check-out'), findsNWidgets(4));
       expect(find.text('Inside'), findsNothing); // nobody is "inside" on a past day

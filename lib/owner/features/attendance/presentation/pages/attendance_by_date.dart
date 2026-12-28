@@ -184,7 +184,7 @@ class _AttendanceByDateState extends State<AttendanceByDate> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                DateFormat('EEEE, d MMMM yyyy').format(day),
+                DateFormat('EEE, d MMM yyyy').format(day),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(

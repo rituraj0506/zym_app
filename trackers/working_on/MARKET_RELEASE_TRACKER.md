@@ -147,8 +147,18 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
 ### Phase 4: Look and member engagement (points 7, 9)
 **Exit gate:** ritur0506 approves screenshots, then every screen on a real phone.
 
-- [ ] **4.1 Design direction.** 2–3 sample directions for two screens (owner home, member home) as pictures. ritur0506 picks one **before** any screen is changed.
-- [ ] **4.2 Design system.** Colours, a real bundled font, 6–7 text sizes, spacing, and shared buttons, cards, fields and loading / empty / error states.
+- [x] **4.1 Design direction.** 2–3 sample directions for two screens (owner home, member home) as pictures. ritur0506 picks one **before** any screen is changed. **Picked: A "Calm violet", with the milestone badges of C** (D9).
+- [x] **4.2 Design system.** Colours, a real bundled font, 6–7 text sizes, spacing, and shared buttons, cards, fields and loading / empty / error states.
+  - **Today:** 83 different colour codes written straight into the screens, 26 text sizes (8 to 34), 15 corner sizes. The theme asks for "Poppins", which isn't in the app, so phones show their own font. Several status colours are too pale to read as text on white (green 2.3:1, orange 1.8:1, grey hint 2.5:1; 4.5:1 is the target).
+  - **Colours** (`app_colors.dart`): violet `#6A3DE8`, violet tint `#EFEAFD`, ink `#17132B`, muted `#625C78`, ground `#FBFAFE`, line `#E9E6F2`; green `#146C3E`, orange `#A85800`, red `#C02B2B` for text, each with a pale ground. Existing names stay, so screens that use them change by themselves. No gradients.
+  - **Font:** Manrope (free licence, OFL), bundled in the app with its licence file, never downloaded on the phone. The rupee sign is checked in it.
+  - **Text sizes, 7:** 44 big number, 28 number, 22 page title, 17 section, 15 body and buttons, 13 detail, 12 smallest.
+  - **Corners, 3:** 12 fields and buttons, 18 cards, 22 main card. **Gaps:** 4, 8, 12, 16, 20, 24.
+  - **Shared parts** (new `lib/widgets/`): main / soft / danger button with a waiting state, card, number tile, section title with "See all", status label, person's initials, list row, message bar (done / failed), confirm dialog, and loading / empty / error with "Try again".
+  - **Applied in this step:** the theme and shared parts only. Screens pick up the new font and the named colours at once; their own colour codes, sizes and layout change in 4.3 and 4.4. Until then the app looks half new, so no build goes to a gym between 4.2 and the end of 4.4.
+  - **Tests:** contrast of each text colour on its ground; every shared part with long text, at large phone text (1.3x) and on a narrow phone (320 wide); a waiting button can't be pressed twice; "Try again" calls back; the full existing suite. Before / after screenshots of the existing owner screens to find text cut off by the new font.
+  - **Not in this step:** dark mode, new screens, backend, app icon.
+  - **Rollback:** revert the app commit; no data or backend change.
 - [ ] **4.3 Owner screens** moved to it, 4–5 at a time, with before / after screenshots.
 - [ ] **4.4 Member screens** rebuilt with the engagement features:
   - streak and "X days this month", with a weekly goal the member sets;
@@ -194,6 +204,7 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
 | D6 | First release on Android only? | **Yes**, but keep the iOS setup in the code ready |
 | D7 | Paid server and database? | **Later**, when about 20 demo gyms are ready to buy |
 | D8 | Member of two gyms who forgot the password: who can make a new one? | **Only the main gym** (the oldest membership whose GymFlow subscription is running) |
+| D9 | Design direction | **A "Calm violet"**, with the milestone badges of C |
 
 ## 6. Log
 
@@ -309,3 +320,13 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Before the push:** look on Atlas for two memberships of one login in one gym; the new index `one_membership_per_gym` can't be built with them.
   - **Deploy order:** backend first. The older app can't add a known number (it shows the message) but keeps working. **Rollback:** fine until someone is in two gyms; after that the old code opens either gym.
 - 28 Dec 2026: Atlas looked at before the push of 3.4 (read only, approved by ritur0506): 15 members, no login twice in one gym, so the new index can be built.
+- 28 Dec 2026: 3.4 pushed (backend `9415f93`, app `4cd106b`). Atlas looked at after the push (read only, approved): the index `one_membership_per_gym` is there.
+- 28 Dec 2026: Step 4.1: three directions drawn for owner home and member home, no app code changed. https://claude.ai/artifact/G5gRDisV7aZKwHUR1fqhHa (private). A "Calm violet", B "Scoreboard", C "Fresh green". ritur0506 picked A with C's badges.
+- 28 Dec 2026: Step 4.2 planned, no code.
+- 28 Dec 2026: Step 4.2 built as planned.
+  - **App:** colours in `app_colors.dart`, 7 text sizes, corners and gaps in the new `app_text.dart`, the theme, Manrope in `asset/fonts/` (5 weights, about 490 KB, with its licence), shared parts in `lib/widgets/` (one import: `ui.dart`). No screen uses the shared parts yet; that is 4.3 and 4.4.
+  - **Found with the before / after screenshots and corrected:** the Today card on owner home grew taller when an amount was wide; the date on Attendance, past day, was cut off (now "Fri, 18 Dec 2026"). The scanner's warning keeps a light orange, as it stands on the dark camera view.
+  - **For 4.3:** on Attendance, past day, a flagged member's name is cut; in Payments the time is cut on long rows; the screens' own pale green and orange are still there.
+  - **Tests:** new `design_system_test.dart` 18 and one for the Today card (fails on the old code); without its guard the double tap test fails. App 479 pass, only the old template counter test fails. Analyzer: nothing new.
+  - **Changed on purpose:** the date text in `owner_attendance_page_test.dart`.
+  - **Not checked:** a real phone, an Android build; member screens have no screenshots yet, so the new font wasn't looked at there.

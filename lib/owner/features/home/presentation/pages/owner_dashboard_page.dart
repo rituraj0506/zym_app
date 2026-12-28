@@ -351,22 +351,20 @@ class _OwnerDashboardPageState extends State<OwnerDashboardPage> {
                 ],
               ),
               const SizedBox(height: 16),
-              IntrinsicHeight(
-                child: Row(
-                  children: [
-                    _todayFigure(
-                      '${stats?.presentInsideGym ?? 0}',
-                      'Inside now',
-                    ),
-                    _todayDivider(),
-                    _todayFigure('${stats?.checkInsToday ?? 0}', 'Check-ins'),
-                    _todayDivider(),
-                    _todayFigure(
-                      _money.format(stats?.todayCollection ?? 0),
-                      'Collected',
-                    ),
-                  ],
-                ),
+              Row(
+                children: [
+                  _todayFigure(
+                    '${stats?.presentInsideGym ?? 0}',
+                    'Inside now',
+                  ),
+                  _todayDivider(),
+                  _todayFigure('${stats?.checkInsToday ?? 0}', 'Check-ins'),
+                  _todayDivider(),
+                  _todayFigure(
+                    _money.format(stats?.todayCollection ?? 0),
+                    'Collected',
+                  ),
+                ],
               ),
             ],
           ),
@@ -407,6 +405,7 @@ class _OwnerDashboardPageState extends State<OwnerDashboardPage> {
 
   Widget _todayDivider() => Container(
     width: 1,
+    height: 48,
     margin: const EdgeInsets.symmetric(horizontal: 14),
     color: Colors.white.withValues(alpha: .25),
   );

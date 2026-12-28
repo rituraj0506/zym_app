@@ -1,57 +1,46 @@
 import 'package:flutter/material.dart';
 
+/// The app's colours ("Calm violet"). Text colours reach 4.5:1 on white, on
+/// [background] and on their own pale ground; test/design_system_test.dart checks it.
 class AppColors {
-  // Primary Brand Colors
-  static const Color primary = Color(0xFF7B4DFF);
-  static const Color primaryDark = Color(0xFF5E35D6);
-  static const Color primaryLight = Color(0xFFEDE7FF);
+  // Brand
+  static const Color primary = Color(0xFF6A3DE8);
+  static const Color primaryDark = Color(0xFF4E27BE);
+  static const Color primaryLight = Color(0xFFEFEAFD);
 
-  // Backgrounds
-  static const Color background = Color(0xFFF8F8FC);
+  // Grounds
+  static const Color background = Color(0xFFFBFAFE);
   static const Color scaffold = Colors.white;
   static const Color card = Colors.white;
+  static const Color inputFill = background;
 
-  // Text Colors
-  static const Color textPrimary = Color(0xFF111827);
-  static const Color textSecondary = Color(0xFF6B7280);
-  static const Color hint = Color(0xFF9CA3AF);
+  // Text
+  static const Color textPrimary = Color(0xFF17132B);
+  static const Color textSecondary = Color(0xFF625C78);
+  static const Color hint = Color(0xFF706A85);
 
-  // Status Colors
-  static const Color success = Color(0xFF22C55E);
-  static const Color warning = Color(0xFFFFB020);
-  static const Color error = Color(0xFFEF4444);
+  // Status: the colour for text and icons, and its pale ground
+  static const Color success = Color(0xFF146C3E);
+  static const Color successBg = Color(0xFFE6F5EC);
+  static const Color warning = Color(0xFFA85800);
+  static const Color warningBg = Color(0xFFFFF3E2);
+  static const Color error = Color(0xFFC02B2B);
+  static const Color errorBg = Color(0xFFFDECEC);
 
-  // Border / Divider
-  static const Color border = Color(0xFFE5E7EB);
-  static const Color divider = Color(0xFFF1F5F9);
+  /// Warnings on a dark ground (the scanner's camera view).
+  static const Color warningOnDark = Color(0xFFFFB020);
 
-  // Input Field
-  static const Color inputFill = Color(0xFFF9FAFB);
+  // Lines
+  static const Color border = Color(0xFFE9E6F2);
+  static const Color divider = Color(0xFFF1EFF7);
 
-  // Shadow
-  static const Color shadow = Color(0x14000000);
-
-  // Black
   static const Color black = Colors.black;
+  static const Color shadow = Color(0x14000000);
+  static const Color premiumShadow = Color(0x1A6A3DE8);
+  static const Color redBg = errorBg;
 
-
-  // Gradient
-  static const Color gradientStart = Color(0xFF8B5CF6);
-  static const Color gradientEnd = Color(0xFF6D28D9);
-
-// Dark Surface
-  static const Color darkCard = Color(0xFF1C1C28);
-
-// Soft Purple
-  static const Color softPurple = Color(0xFFF3EEFF);
-
-// Premium Shadow
-  static const Color premiumShadow = Color(0x1A7B4DFF);
-
-// Icon Backgrounds
-  static const Color purpleBg = Color(0xFFF3EEFF);
-  static const Color greenBg = Color(0xFFEAFBF1);
-  static const Color redBg = Color(0xFFFFEEEE);
-  static const Color blueBg = Color(0xFFEEF4FF);
-
+  // The design has no gradients. Both ends are the same until the last screens
+  // that draw one are moved (steps 4.3 and 4.4).
+  static const Color gradientStart = primary;
+  static const Color gradientEnd = primary;
 }

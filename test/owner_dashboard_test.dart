@@ -87,6 +87,23 @@ void main() {
       expect(find.text('Set up your gym'), findsNothing);
     });
 
+    testWidgets('a large amount does not make the Today card taller', (t) async {
+      Future<double> height(int amount) async {
+        final json = sample.toJson();
+        (json['data']['stats'] as Map)['todayCollection'] = amount;
+        await t.pumpWidget(const SizedBox());
+        await pumpDashboard(
+            t,
+            OwnerDashboardLoaded(
+                dashboardData: OwnerDashboardResponse.fromJson(json), isGymSetupComplete: true));
+        return t
+            .getSize(find.ancestor(of: find.text('Inside now'), matching: find.byType(InkWell)))
+            .height;
+      }
+
+      expect(await height(123456789), await height(0));
+    });
+
     testWidgets('no gym: setup card and empty states', (t) async {
       await pumpDashboard(
         t,
