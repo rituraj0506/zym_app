@@ -512,12 +512,19 @@ class _UserNotificationsPageState extends State<UserNotificationsPage>
                         color: AppColors.hint,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        _formatTime(item.createdAt),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.hint,
+                      Expanded(
+                        child: Text(
+                          [
+                            _formatTime(item.createdAt),
+                            if (item.gymName.isNotEmpty) item.gymName,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.hint,
+                          ),
                         ),
                       ),
                     ],

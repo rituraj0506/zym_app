@@ -10,6 +10,7 @@ import 'package:zymmanagement/user/features/selfscan/presentation/widgets/scan_v
 import 'package:zymmanagement/user/member_logout.dart';
 import 'package:zymmanagement/user/model/user_profile_response.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/change_password_page.dart';
+import '../../../gyms/choose_gym_page.dart';
 import 'package:zymmanagement/utils/photo_config.dart'; // PHOTO: off for now
 
 class UserProfilePage extends StatefulWidget {
@@ -220,6 +221,36 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           /// 4. GYM FACILITY DETAILS
                           if (gym != null) ...[
                             _buildGymFacilityCard(gym, isTablet),
+                            const SizedBox(height: 20),
+                          ],
+
+                          if ((state.response.data?.gyms ?? 1) > 1) ...[
+                            Material(
+                              color: Colors.white,
+                              clipBehavior: Clip.antiAlias,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(22),
+                                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                              ),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                                leading: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF6C63FF)),
+                                title: const Text(
+                                  "Change gym",
+                                  style: TextStyle(
+                                      fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                ),
+                                subtitle: Text(
+                                  "You are a member of ${state.response.data!.gyms} gyms",
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                ),
+                                trailing: const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const ChooseGymPage()),
+                                ),
+                              ),
+                            ),
                             const SizedBox(height: 20),
                           ],
 

@@ -7,13 +7,28 @@ import 'package:zymmanagement/network/retry.dart';
 import 'package:zymmanagement/first_password_page.dart';
 import 'package:zymmanagement/network/secure_storge.dart';
 import 'package:zymmanagement/theme/app_colors.dart';
+import 'package:zymmanagement/user/features/gyms/choose_gym_page.dart';
 import 'package:zymmanagement/utils/support_helper.dart';
 
-/// Saves the login on this phone and opens the app.
-Future<void> openApp(BuildContext context, {required String token, required String role}) async {
+/// Saves the login on this phone and opens the app. [chooseGym]: a member whose plans run
+/// at more than one gym picks one first.
+Future<void> openApp(
+  BuildContext context, {
+  required String token,
+  required String role,
+  bool chooseGym = false,
+}) async {
   await SecureStorageService.saveToken(token);
   await SecureStorageService.saveRole(role);
   if (!context.mounted) return;
+  if (chooseGym) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const ChooseGymPage()),
+      (route) => false,
+    );
+    return;
+  }
   Navigator.pushNamedAndRemoveUntil(
     context,
     role == "owner" ? "/dashboardScreen" : "/dashboardContainer",
@@ -72,6 +87,8 @@ class _LoginScreenState extends State<LoginScreen> {
         final token = decoded["token"];
         final role = decoded["data"]["role"];
 
+        final chooseGym = decoded["data"]["chooseGym"] == true;
+
         if (!mounted) return;
 
         if (decoded["data"]["mustChangePassword"] == true) {
@@ -81,12 +98,13 @@ class _LoginScreenState extends State<LoginScreen> {
               builder: (_) => FirstPasswordPage(
                 token: token,
                 role: role,
+                chooseGym: chooseGym,
                 temporaryPassword: passwordController.text.trim(),
               ),
             ),
           );
         } else {
-          await openApp(context, token: token, role: role);
+          await openApp(context, token: token, role: role, chooseGym: chooseGym);
         }
       } else {
         final message = (decoded["message"] ?? "Login failed").toString();

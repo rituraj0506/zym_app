@@ -5,6 +5,12 @@ import 'package:zymmanagement/network/app_error.dart';
 import '../network/dio_client.dart';
 import '../owner/models/member_response.dart';
 
+/// The number belongs to someone who uses GymFlow already; nothing was saved. The owner
+/// confirms before the person is added.
+class KnownLogin implements Exception {
+  const KnownLogin();
+}
+
 class MemberApiServices {
 
   static Future<MembersResponseModel>
@@ -96,6 +102,8 @@ class MemberApiServices {
           "${data["message"] ?? "Member added successfully"}",
           MemberLogin.from(data),
         );
+      } else if (data["knownLogin"] == true) {
+        throw const KnownLogin();
       } else {
         throw Exception(
           data["message"] ??

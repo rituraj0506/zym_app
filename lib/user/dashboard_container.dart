@@ -4,8 +4,7 @@ import 'package:zymmanagement/user/features/profile/presentation/pages/user_prof
 import 'package:zymmanagement/user/user_bottom_navbar.dart';
 import '../theme/app_colors.dart';
 import 'api_service/fcm_service.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'features/home/presentation/cubit/user_dashboard_cubit.dart';
+import 'features/gyms/member_screens.dart';
 import 'features/selfscan/presentation/pages/self_scan_page.dart';
 
 class DashboardContainer extends StatefulWidget {
@@ -44,7 +43,7 @@ class _DashboardContainerState extends State<DashboardContainer> {
       MaterialPageRoute(builder: (_) => const SelfScanPage()),
     );
     if (marked == true && mounted) {
-      context.read<UserDashboardCubit>().fetchUserDashboard(forceRefresh: true);
+      refreshAfterScan(context).ignore();
     }
   }
 

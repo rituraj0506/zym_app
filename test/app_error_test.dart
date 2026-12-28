@@ -28,6 +28,7 @@ import 'package:zymmanagement/api_serves/transaction_details_api_service.dart';
 import 'package:zymmanagement/network/app_error.dart';
 import 'package:zymmanagement/network/dio_client.dart';
 import 'package:zymmanagement/network/retry.dart';
+import 'package:zymmanagement/user/api_service/my_gyms_api_service.dart';
 import 'package:zymmanagement/user/api_service/user_dashboard_api_services.dart';
 import 'package:zymmanagement/user/api_service/user_notification_api_service.dart';
 import 'package:zymmanagement/user/api_service/user_profile_api_services.dart';
@@ -87,6 +88,8 @@ final calls = <String, Future<Object?> Function()>{
   'receipt pdf': () => FeeDetailsApiService.memberPaymentReceiptPdf('p'),
   'member home': UserDashboardApiServices.userProfileData,
   'member profile': UserProfileApiServices.userProfileData,
+  'my gyms': MyGymsApiService.list,
+  'choose gym': () => MyGymsApiService.choose('m'),
   'member notifications': () => UserNotificationApiService.getMyNotifications(),
 };
 
@@ -150,7 +153,7 @@ void main() {
           final file404 = name == '404 page' ? fileErrors[call] : null;
           final text = await shown(run);
           // An add or a renewal may still have gone through.
-          final unsure = name == 'timeout' && method != 'GET' && !const {'send notification', 'import check'}.contains(call);
+          final unsure = name == 'timeout' && method != 'GET' && !const {'send notification', 'import check', 'choose gym'}.contains(call);
           expect(
             text,
             file404 ?? (unsure ? AppError.notSure : f.$2),

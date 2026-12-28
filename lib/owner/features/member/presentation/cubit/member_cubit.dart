@@ -106,11 +106,8 @@ class MemberCubit extends Cubit<MemberState> {
     bool isExistingMember = false,
     String? customExpiryDate,
     String? joiningDate,
-  }) async {
-    try {
-      emit(const AddMemberLoading());
-
-      FormData formData = FormData.fromMap({
+  }) {
+    final fields = <String, dynamic>{
         "name": name,
         "age": age,
         "mobNo": mobNo,
@@ -130,11 +127,17 @@ class MemberCubit extends Cubit<MemberState> {
         // profilePhoto.path,
         // filename: profilePhoto.path.split("/").last,
         // ),
-      });
+      };
+    return _sendNewMember(fields);
+  }
+
+  Future<void> _sendNewMember(Map<String, dynamic> fields) async {
+    try {
+      emit(const AddMemberLoading());
 
       final (message, login) =
       await MemberApiServices.addMember(
-        formData: formData,
+        formData: FormData.fromMap(fields),
       );
 
       emit(
@@ -143,6 +146,8 @@ class MemberCubit extends Cubit<MemberState> {
 
       /// REFRESH MEMBER LIST
       await refreshMembers();
+    } on KnownLogin {
+      emit(KnownMemberFound(() => _sendNewMember({...fields, "confirmKnown": "true"})));
     } catch (e) {
       final errorMessage = errorText(e);
 

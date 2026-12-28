@@ -11,12 +11,14 @@ class FirstPasswordPage extends StatefulWidget {
   final String token;
   final String role;
   final String temporaryPassword;
+  final bool chooseGym;
 
   const FirstPasswordPage({
     super.key,
     required this.token,
     required this.role,
     required this.temporaryPassword,
+    this.chooseGym = false,
   });
 
   @override
@@ -58,7 +60,9 @@ class _FirstPasswordPageState extends State<FirstPasswordPage> {
         temporaryPassword: widget.temporaryPassword,
         newPassword: password,
       );
-      if (mounted) await openApp(context, token: token, role: widget.role);
+      if (mounted) {
+        await openApp(context, token: token, role: widget.role, chooseGym: widget.chooseGym);
+      }
     } catch (e) {
       if (mounted) {
         setState(() {

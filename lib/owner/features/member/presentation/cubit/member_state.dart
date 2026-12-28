@@ -71,6 +71,12 @@ class AddMemberSuccess extends MemberState {
   const AddMemberSuccess(this.message, {this.login});
 }
 
+/// The mobile number uses GymFlow already: ask the owner, then [add].
+class KnownMemberFound extends MemberState {
+  final Future<void> Function() add;
+  const KnownMemberFound(this.add);
+}
+
 /// ERROR
 class MemberError extends MemberState {
   final String message;

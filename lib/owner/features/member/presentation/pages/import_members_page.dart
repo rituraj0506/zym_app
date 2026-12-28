@@ -325,6 +325,9 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
               style: small.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
             ),
             Text('Joined on ${_date(r.joining)}', style: small),
+            if (r.known)
+              Text('Already uses GymFlow. They keep their login. Please check the number.',
+                  style: small.copyWith(color: AppColors.primaryDark)),
           ],
         ],
       ),

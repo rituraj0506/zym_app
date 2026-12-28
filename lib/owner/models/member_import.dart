@@ -11,7 +11,11 @@ class ImportRow {
   final DateTime? joining;
   final DateTime? end;
 
+  /// Uses GymFlow already (another gym): joins with the login they have.
+  final bool known;
+
   const ImportRow({
+    this.known = false,
     required this.row,
     required this.name,
     required this.mobNo,
@@ -32,6 +36,7 @@ class ImportRow {
         planName: '${json['planName'] ?? ''}',
         joining: DateTime.tryParse('${json['joiningDay']}'),
         end: DateTime.tryParse('${json['endDay']}'),
+        known: json['known'] == true,
       );
 }
 

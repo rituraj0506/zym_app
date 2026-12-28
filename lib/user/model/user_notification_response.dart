@@ -38,7 +38,11 @@ class UserNotificationItem {
   final DateTime? readAt;
   final DateTime? createdAt;
 
+  /// Who sent it: a member can be in more than one gym.
+  final String gymName;
+
   UserNotificationItem({
+    this.gymName = '',
     required this.id,
     this.user,
     this.notification,
@@ -52,6 +56,7 @@ class UserNotificationItem {
   factory UserNotificationItem.fromJson(Map<String, dynamic> json) {
     return UserNotificationItem(
       id: json['_id'] ?? '',
+      gymName: json['gymName'] ?? '',
       user: json['user'] is String ? json['user'] : json['user']?['_id'],
       notification: json['notification'] is String
           ? json['notification']
@@ -74,6 +79,7 @@ class UserNotificationItem {
   }) {
     return UserNotificationItem(
       id: id,
+      gymName: gymName,
       user: user,
       notification: notification,
       title: title,

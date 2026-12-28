@@ -44,7 +44,11 @@ class MemberData {
   final String? updatedAt;
   final int? v;
 
+  /// How many gyms this login is a member of.
+  final int gyms;
+
   MemberData({
+    this.gyms = 1,
     this.lastAttendanceDate,
     this.id,
     this.user,
@@ -107,6 +111,7 @@ class MemberData {
       updatedAt: json["updatedAt"],
 
       v: json["__v"],
+      gyms: (json["gyms"] as num?)?.toInt() ?? 1,
     );
   }
 
@@ -146,6 +151,7 @@ class MemberData {
       "updatedAt": updatedAt,
 
       "__v": v,
+      "gyms": gyms,
     };
   }
 }

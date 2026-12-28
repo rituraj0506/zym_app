@@ -11,6 +11,7 @@ import 'package:zymmanagement/user/model/user_dashboard_response.dart';
 import '../cubit/user_dashboard_cubit.dart';
 import '../cubit/user_dashboard_state.dart';
 import '../../../selfscan/presentation/widgets/self_scan_button.dart';
+import '../../../gyms/member_screens.dart';
 import 'package:zymmanagement/utils/photo_config.dart'; // PHOTO: off for now
 
 class UserHomePage extends StatefulWidget {
@@ -173,9 +174,7 @@ class _UserHomePageState extends State<UserHomePage> {
                           /// SELF CHECK-IN: member scans the QR fixed at the gym
                           SelfScanButton(
                             isTablet: isTablet,
-                            onMarked: () => context
-                                .read<UserDashboardCubit>()
-                                .fetchUserDashboard(forceRefresh: true),
+                            onMarked: () => refreshAfterScan(context).ignore(),
                           ),
 
                           const SizedBox(height: 14),

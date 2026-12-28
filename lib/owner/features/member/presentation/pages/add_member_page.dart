@@ -205,6 +205,27 @@ class _AddMemberPageState
               }
             }
 
+            if (state is KnownMemberFound) {
+              final yes = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('This number already uses GymFlow'),
+                  content: Text(
+                    'Is ${mobileController.text.trim()} the right number? '
+                    'If yes, the member is added to your gym and logs in with the password they already have.',
+                  ),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false), child: const Text('Check number')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true), child: const Text('Add to my gym')),
+                  ],
+                ),
+              );
+              if (yes == true) await state.add();
+              return;
+            }
+
             if (state is MemberError) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(

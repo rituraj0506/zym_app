@@ -114,7 +114,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - Existing logins and passwords keep working.
   *Tests:* login by mobile / email / +91 spelling; duplicate number in two spellings; limit and its end; two members without an email; first login; a reset by another gym's owner refused; index script on a copy with test data.
 - [x] **3.3 Import from Excel / CSV, in the app.** Template → choose file → preview with an error per row → import. Needs name, mobile, plan and expiry; joining date and email are optional. Importing the same file twice adds nobody twice. The old script is retired.
-  *Plan (27 Dec, waiting for approval):*
+  *Plan (27 Dec, approved by ritur0506):*
   - **File:** Excel (.xlsx) or CSV, up to 500 rows / 1 MB. The server reads it, so the rules live in one place.
   - **Template:** made by the server for this gym, with its own plans as a dropdown. Columns: Name, Mobile, Plan, End date; optional: Joining date, Email.
   - **Dates:** real Excel dates, or text read day first (15/03/2027, 15-3-27, 2027-03-15). Anything else is an error on that row, never a guess.
@@ -125,13 +125,23 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - Until 3.4 a number that already has a login at another gym is a problem row; the text doesn't name the gym.
   - New packages: `file_picker` (app), `exceljs` (backend); checked for known security problems before use. `scripts/bulkImportMembers.js` and its sample file are removed.
   *Tests:* 100 rows, bad dates, repeated numbers, failure halfway, same file twice.
-- [ ] **3.4 A member in two gyms.** One login, one membership **per gym**.
+- [x] **3.4 A member in two gyms.** One login, one membership **per gym**.
   - Gym B adds a known mobile number → a new membership on the same login. Gym A's records, payments and attendance stay with gym A.
   - Gym B sees only "This person already uses GymFlow. They keep their current password." It never sees the other gym's name or data.
   - The member app opens the active membership; if two are active, the member chooses, with a gym switcher in Profile.
   - Owners can edit their own gym's record, not the shared login (R17).
   - An owner's or super admin's number can't be added this way. If mobile and email belong to two different people, it is refused.
-  *Tests:* move after expiry; both active; scan at each gym; delete in A leaves B working; added to the 1.6 test.
+  *Plan (27 Dec, approved by ritur0506):*
+  - **Found in the code:** adding a known number is refused today. The member's home, profile and login take "any" membership of the login, so with two the wrong gym could open. If gym A's subscription ends, the member is locked out of gym B too. Owner screens show the name, mobile and email of the shared login, so gym B would see what gym A typed.
+  - **Adding:** the server first answers "This number already uses GymFlow" and saves nothing; the owner confirms, so a mistyped number doesn't add a stranger. The new membership has its own name, plan, dates and QR. The import shows such rows as ready, with a note. An owner's or super admin's number stays refused, and so does an email of another person.
+  - **What an owner sees and edits** is their own gym's record. Email becomes part of it too.
+  - **Main gym** (new rule, D8): the gym with the oldest membership whose GymFlow subscription is running. Only it can change the login itself: new temporary password, login mobile and email. Otherwise gym B could add any known number, make a new password and log in as gym A's member.
+  - **Which gym opens:** the one chosen last, if its plan runs and the gym isn't paused; otherwise a running one. New field `User.currentMember`; old code ignores it. The older app keeps working with the gym the server picks.
+  - **Scan:** the QR decides. A scan at gym B counts at gym B and makes it the current gym.
+  - **App:** choice of gym after login when two are running, a switch in Profile. Switching empties the saved screens, as a logout does.
+  - **Notifications:** the inbox shows the gym's name on each message. Leaving a gym removes its messages.
+  - **Database:** one membership per login and gym, as a unique index. Look for doubles on Atlas first (read only, approved separately).
+  *Tests:* move after expiry; both active; one gym paused; scan at each gym; delete in A leaves B working; a new password or edit by the second gym leaves the login alone; two adds at once; no name, email or gym of A in any answer to B; added to the 1.6 test.
   Signed:
 
 ### Phase 4: Look and member engagement (points 7, 9)
@@ -183,6 +193,7 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
 | D5 | Member login? | **Mobile number, if the change isn't big; otherwise email.** Claude's proposal: accept both (step 3.2) |
 | D6 | First release on Android only? | **Yes**, but keep the iOS setup in the code ready |
 | D7 | Paid server and database? | **Later**, when about 20 demo gyms are ready to buy |
+| D8 | Member of two gyms who forgot the password: who can make a new one? | **Only the main gym** (the oldest membership whose GymFlow subscription is running) |
 
 ## 6. Log
 
@@ -287,3 +298,14 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** backend **559/559** (new `tests/memberImport.test.js`, and the three routes in `gymSeparation`). They need the new files, so they weren't run on the old code; taking out any of the three owner filters makes a test fail (the gym one only after a test was added for it). On the real server code with a local database, 100 members took under a second. App: new `member_import_test.dart` 10; all pass except the old template counter test. Analyzer: nothing new. Android debug build passes with `file_picker`.
   - **Not checked:** the file window, sharing and saving on a real phone; the template in Excel and Google Sheets themselves; iOS.
   - **Deploy order:** backend first; the older app keeps working. **Rollback:** revert the commits; imported members stay and get a login with "New temporary password".
+- 27 Dec 2026: 3.3 and the package update pushed (backend `53d56f9`, `744511b`; app `ad731f3`). The new backend is live on Render: the import route answers and refuses without a login. Not tried there with a real login, as it would add members to the real database.
+- 27 Dec 2026: Step 3.4 planned, no code. D8 is open.
+- 28 Dec 2026: Step 3.4 built as planned. D8 answered: only the main gym.
+  - **Backend:** `utils/membership.js` (which gym opens, which gym may change the login, what an owner sees), `routes/myGymRoutes.js` (`GET /members/my-gyms`, `PUT /members/my-gyms/:id`), `User.currentMember`, `Member.email`. `/members/add` answers 409 with `knownLogin` until `confirmKnown` is sent. The login answer has `chooseGym`.
+  - **App:** confirmation in Add member, note in the import, `choose_gym_page.dart` after the login and from Profile, the gym's name on each message.
+  - **Known limits:** the main gym can still make a new password for a member who also trains elsewhere (someone must be able to). After a plan ends or a paused gym is renewed, the app may show the other gym for up to a minute. A push message doesn't name the gym, the inbox does. The super admin's member lists show the login's name, not each gym's.
+  - **Tests:** backend **575/575**, new `tests/twoGyms.test.js` 12; 12 rules taken out one by one, each makes a test fail. Changed on purpose: a number of another gym is now a ready import row; the text for a number already in this gym. App: new `two_gyms_test.dart` 9; all pass except the old template counter test. Analyzer: nothing new.
+  - **Not checked:** a real phone.
+  - **Before the push:** look on Atlas for two memberships of one login in one gym; the new index `one_membership_per_gym` can't be built with them.
+  - **Deploy order:** backend first. The older app can't add a known number (it shows the message) but keeps working. **Rollback:** fine until someone is in two gyms; after that the old code opens either gym.
+- 28 Dec 2026: Atlas looked at before the push of 3.4 (read only, approved by ritur0506): 15 members, no login twice in one gym, so the new index can be built.
