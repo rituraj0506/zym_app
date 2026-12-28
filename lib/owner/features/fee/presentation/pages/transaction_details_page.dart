@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:shimmer/shimmer.dart';
 
 import '../../../../../api_serves/fee_details_api_service.dart';
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../models/transaction_history_response.dart';
 import '../../cubit/transaction_details_cubit.dart';
 import '../../cubit/transaction_details_state.dart';
@@ -94,9 +93,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
     final id = p.id ?? '';
     if (id.isEmpty || _downloadingId != null) return;
     setState(() => _downloadingId = id);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Preparing the receipt...')));
+    showAppMessage(context, 'Preparing the receipt...', working: true);
     try {
       final bytes = await FeeDetailsApiService.memberPaymentReceiptPdf(id);
       if (!mounted) return;
@@ -104,11 +101,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
       await showReceiptFromBytes(context, bytes);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not get the receipt. Please try again.'),
-        ),
-      );
+      showAppMessage(context, 'Could not get the receipt. Please try again.', failed: true);
     } finally {
       if (mounted) setState(() => _downloadingId = null);
     }
@@ -117,20 +110,9 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        titleSpacing: Navigator.of(context).canPop() ? 0 : 18,
-        title: const Text(
-          'Payments',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        titleSpacing: Navigator.of(context).canPop() ? 0 : AppGap.page,
+        title: const Text('Payments'),
       ),
       body: BlocBuilder<TransactionDetailsCubit, TransactionState>(
         builder: (context, state) {
@@ -139,17 +121,12 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
           if (state is TransactionLoaded) {
             body = _loaded(state, cubit.transactions, cubit.hasMore);
           } else if (state is TransactionError) {
-            body = _message(
-              icon: Icons.cloud_off_rounded,
-              title: 'Could not load payments',
-              text: _clean(state.message),
-              retry: cubit.refresh,
-            );
+            body = ErrorView(_clean(state.message),
+                title: 'Could not load payments', onRetry: cubit.refresh);
           } else {
-            body = _loading();
+            body = const LoadingList(first: 110, top: AppGap.xs);
           }
           return RefreshIndicator(
-            color: AppColors.primary,
             onRefresh: cubit.refreshQuietly,
             child: Center(
               child: ConstrainedBox(
@@ -202,7 +179,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
     return ListView(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
+      padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.xs, AppGap.page, AppGap.xl),
       children: [
         _summary(
           today: state.todayCollection.totalCollection,
@@ -210,13 +187,12 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
           count: total,
         ),
         if (sorted.isEmpty)
-          SizedBox(
-            height: 340,
-            child: _message(
+          const Padding(
+            padding: EdgeInsets.only(top: AppGap.xl),
+            child: EmptyView(
               icon: Icons.receipt_long_outlined,
               title: 'No payments yet',
-              text:
-                  'Fees you collect when adding or renewing members show here.',
+              text: 'Fees you collect when adding or renewing members show here.',
             ),
           )
         else ...[
@@ -242,69 +218,37 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
     required num? month,
     required int? count,
   }) {
+    final white = AppText.detail.copyWith(color: Colors.white);
     Widget figure(String label, String value) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: .85),
-              fontSize: 12.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: white),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(value,
+                    maxLines: 1, style: AppText.number.copyWith(color: Colors.white)),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-    );
+        );
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.gradientStart, AppColors.gradientEnd],
-        ),
-      ),
+    return MainCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                figure('Collected today', formatRupees(today)),
-                Container(
-                  width: 1,
-                  margin: const EdgeInsets.symmetric(horizontal: 14),
-                  color: Colors.white.withValues(alpha: .25),
-                ),
-                figure('This month', formatRupees(month)),
-              ],
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              figure('Collected today', formatRupees(today)),
+              const SizedBox(width: AppGap.page),
+              figure('This month', formatRupees(month)),
+            ],
           ),
           if (count != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              '$count ${count == 1 ? 'payment' : 'payments'} in all',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: .85),
-                fontSize: 12.5,
-              ),
-            ),
+            const SizedBox(height: AppGap.s),
+            Text('$count ${count == 1 ? 'payment' : 'payments'} in all', style: white),
           ],
         ],
       ),
@@ -313,127 +257,34 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
 
   Widget _dayLabel(String text) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary,
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(AppGap.xs, AppGap.page, AppGap.xs, AppGap.s),
+      child: Semantics(header: true, child: Text(text, style: AppText.detail)),
     );
   }
 
   Widget _paymentRow(TransactionData p) {
     final name = (p.member?.name ?? '').trim();
     final plan = (p.plan?.planName ?? '').trim();
-    final type = paymentTypeLabel(p.paymentType);
-    final time = p.paidDate == null
-        ? ''
-        : DateFormat('h:mm a').format(p.paidDate!.toLocal());
-    final subtitle = [
-      type,
-      if (plan.isNotEmpty) plan,
-      if (time.isNotEmpty) time,
-    ].join('  \u00B7  ');
 
-    return Material(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _showDetails(p),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border.withValues(alpha: .7)),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: AppColors.primaryLight,
-                child: Text(
-                  _initials(name.isEmpty ? 'Member' : name),
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name.isEmpty ? 'Member' : name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    formatRupees(p.amount),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  _modePill(p.paymentMode),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _modePill(String? mode) {
-    final label = paymentModeLabel(mode);
-    final color = switch (label) {
-      'UPI' => const Color(0xFF7C3AED),
-      'Bank' => const Color(0xFF2563EB),
-      _ => const Color(0xFF16A34A),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: () => _showDetails(p),
+      child: AppListRow(
+        leading: InitialsAvatar(name.isEmpty ? 'Member' : name),
+        title: name.isEmpty ? 'Member' : name,
+        // The time first: on a narrow phone only the end can be cut.
+        detail: [
+          if (p.paidDate != null) DateFormat('h:mm a').format(p.paidDate!.toLocal()),
+          paymentTypeLabel(p.paymentType),
+          if (plan.isNotEmpty) plan,
+        ].join(' \u00B7 '),
+        trailing: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(formatRupees(p.amount), style: AppText.bodyBold),
+            const SizedBox(height: AppGap.xs),
+            StatusLabel(paymentModeLabel(p.paymentMode), Status.neutral),
+          ],
         ),
       ),
     );
@@ -467,201 +318,45 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      showDragHandle: true,
       builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(AppGap.page, 0, AppGap.page, AppGap.m),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+              Text(formatRupees(p.amount), style: AppText.number),
               Text(
-                formatRupees(p.amount),
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
+                (p.member?.name ?? '').trim().isEmpty ? 'Member' : p.member!.name!.trim(),
+                style: AppText.body,
               ),
-              const SizedBox(height: 2),
-              Text(
-                (p.member?.name ?? '').trim().isEmpty
-                    ? 'Member'
-                    : p.member!.name!.trim(),
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppGap.m),
               for (final (label, value) in rows)
                 if (value.trim().isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(
-                          width: 112,
-                          child: Text(
-                            label,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
+                        SizedBox(width: 112, child: Text(label, style: AppText.detail)),
                         Expanded(
-                          child: Text(
-                            value,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
+                          child: Text(value,
+                              style: AppText.detail.copyWith(color: AppColors.textPrimary)),
                         ),
                       ],
                     ),
                   ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppGap.m),
               if ((p.amount ?? 0) > 0)
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheet);
-                      _shareReceipt(p);
-                    },
-                    icon: const Icon(Icons.receipt_long_outlined, size: 19),
-                    label: const Text(
-                      'Share receipt',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
+                AppButton('Share receipt', icon: Icons.receipt_long_outlined, onPressed: () {
+                  Navigator.pop(sheet);
+                  _shareReceipt(p);
+                }),
             ],
           ),
         ),
       ),
     );
   }
-
-  // ---------------------------------------------------------------- states
-
-  Widget _loading() {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
-      children: [
-        for (final h in [110.0, 70.0, 70.0, 70.0, 70.0, 70.0])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Shimmer.fromColors(
-              baseColor: const Color(0xFFE9EAF0),
-              highlightColor: const Color(0xFFF6F7FA),
-              child: Container(
-                height: h,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _message({
-    required IconData icon,
-    required String title,
-    required String text,
-    Future<void> Function()? retry,
-  }) {
-    final content = Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 24, 32, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 64,
-              width: 64,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 30),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            if (retry != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton(onPressed: retry, child: const Text('Retry')),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (retry == null) return content;
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(height: c.maxHeight, child: content),
-      ),
-    );
-  }
-}
-
-String _initials(String text) {
-  final parts = text
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) {
-    final s = parts.first;
-    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
 }

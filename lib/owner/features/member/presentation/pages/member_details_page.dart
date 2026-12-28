@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shimmer/shimmer.dart';
 
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../models/member_response.dart';
 import '../../../fee/cubit/member_fee_cubit.dart';
 import '../../../fee/cubit/member_fee_state.dart';
@@ -95,7 +94,6 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
   }
 
   void _onSearchChanged(String value) {
-    setState(() {}); // shows / hides the clear button
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (!mounted) return;
@@ -110,8 +108,6 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
 
   void _clearSearch() {
     _debounce?.cancel();
-    searchController.clear();
-    FocusScope.of(context).unfocus();
     setState(() => isSearching = false);
   }
 
@@ -140,7 +136,6 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
     return BlocListener<MemberFeeCubit, MemberFeeState>(
       listener: _onReceiptState,
       child: Scaffold(
-        backgroundColor: AppColors.background,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -149,14 +144,19 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                    padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.l, AppGap.page, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _header(),
-                        const SizedBox(height: 16),
-                        _searchField(),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppGap.l),
+                        AppSearchField(
+                          controller: searchController,
+                          hint: 'Search by name or mobile number',
+                          onChanged: _onSearchChanged,
+                          onClear: _clearSearch,
+                        ),
+                        const SizedBox(height: AppGap.m),
                         if (!isSearching) _segments(),
                         if (!isSearching && selectedTab == 0) _loginsBanner(),
                         if (!isSearching && selectedTab == 2)
@@ -167,7 +167,6 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
                   const SizedBox(height: 12),
                   Expanded(
                     child: RefreshIndicator(
-                      color: AppColors.primary,
                       onRefresh: () => isSearching
                           ? context.read<SearchMemberCubit>().searchMembers(
                               keyword: searchController.text.trim(),
@@ -188,100 +187,35 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
   // ---------------------------------------------------------------- header
 
   Widget _header() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Members',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
+    return BlocBuilder<MemberCubit, MemberState>(
+      buildWhen: (_, s) => s is MemberLoaded,
+      builder: (context, state) {
+        final total = state is MemberLoaded ? state.total : null;
+        return PageHeader(
+          'Members',
+          detail: total == null
+              ? 'Everyone in your gym'
+              : '$total ${total == 1 ? 'member' : 'members'}',
+          actions: [
+            IconButton.outlined(
+              tooltip: 'Import from Excel',
+              onPressed: () => _openAndRefresh(const ImportMembersPage()),
+              icon: const Icon(Icons.upload_file_rounded, size: 20),
+              color: AppColors.primary,
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.card,
+                minimumSize: const Size(44, 44),
+                side: const BorderSide(color: AppColors.border),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.field)),
               ),
-              const SizedBox(height: 2),
-              BlocBuilder<MemberCubit, MemberState>(
-                buildWhen: (_, s) => s is MemberLoaded,
-                builder: (context, state) {
-                  final total = state is MemberLoaded ? state.total : null;
-                  return Text(
-                    total == null
-                        ? 'Everyone in your gym'
-                        : '$total ${total == 1 ? 'member' : 'members'}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        IconButton.outlined(
-          tooltip: 'Import from Excel',
-          onPressed: () => _openAndRefresh(const ImportMembersPage()),
-          icon: const Icon(Icons.upload_file_rounded, size: 20),
-          color: AppColors.primary,
-          style: IconButton.styleFrom(
-            side: const BorderSide(color: AppColors.border),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          onPressed: _openAddMember,
-          icon: const Icon(Icons.add_rounded, size: 19),
-          label: const Text(
-            'Add member',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-          ),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _searchField() {
-    return TextField(
-      controller: searchController,
-      onChanged: _onSearchChanged,
-      textInputAction: TextInputAction.search,
-      style: const TextStyle(fontSize: 14.5),
-      decoration: InputDecoration(
-        hintText: 'Search by name or mobile number',
-        hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.hint),
-        suffixIcon: searchController.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                onPressed: _clearSearch,
-                icon: const Icon(Icons.close_rounded, size: 20),
-              ),
-        filled: true,
-        fillColor: Colors.white,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.border.withValues(alpha: .9)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
-        ),
-      ),
+            AppButton('Add member', icon: Icons.add_rounded, wide: false, onPressed: () {
+              _openAddMember();
+            }),
+          ],
+        );
+      },
     );
   }
 
@@ -321,33 +255,26 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
       padding: const EdgeInsets.only(top: 12),
       child: Material(
         color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
           onTap: () => _openAndRefresh(const ShareLoginsPage()),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppGap.m),
             child: Row(
               children: [
                 const Icon(Icons.key_rounded, size: 18, color: AppColors.primaryDark),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppGap.s),
                 Expanded(
                   child: Text(
                     waiting == 1 ? '1 member needs a login' : '$waiting members need a login',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryDark,
-                    ),
+                    style: AppText.detail.copyWith(color: AppColors.primaryDark),
                   ),
                 ),
-                const Text(
+                Text(
                   'Share',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDark,
-                  ),
+                  style: AppText.detail
+                      .copyWith(color: AppColors.primaryDark, fontWeight: FontWeight.w700),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: AppColors.primaryDark),
               ],
@@ -378,10 +305,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
               Expanded(
                 child: Text(
                   'Active members with no check-in in the last $days days.',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: AppText.detail,
                 ),
               ),
             ],
@@ -397,7 +321,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
     if (isSearching) {
       return BlocBuilder<SearchMemberCubit, SearchMemberState>(
         builder: (context, state) {
-          if (state is SearchMemberLoading) return _loadingList(isTablet);
+          if (state is SearchMemberLoading) return const LoadingList(rowHeight: 112);
           if (state is SearchMemberError) {
             return _errorView(
               state.message,
@@ -415,10 +339,10 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
               header: found.isEmpty
                   ? null
                   : '${found.length} ${found.length == 1 ? 'result' : 'results'}',
-              empty: _emptyView(
+              empty: EmptyView(
                 icon: Icons.search_off_rounded,
                 title: 'No members found',
-                message:
+                text:
                     'Nothing matches "${searchController.text.trim()}". Try another name or number.',
               ),
             );
@@ -443,12 +367,12 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
               members: state.members,
               isTablet: isTablet,
               isLoadingMore: state.isLoadingMore,
-              empty: _emptyView(
+              empty: EmptyView(
                 icon: Icons.groups_outlined,
                 title: 'No members yet',
-                message:
+                text:
                     'Add your first member, or bring your whole list from Excel with the file button above.',
-                actionLabel: 'Add member',
+                action: 'Add member',
                 onAction: _openAddMember,
               ),
             );
@@ -465,7 +389,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
             }
             return _errorView(state.message, () => cubit.refreshMembers());
           }
-          return _loadingList(isTablet);
+          return const LoadingList(rowHeight: 112);
         },
       );
     }
@@ -482,17 +406,17 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
               members: members,
               isTablet: isTablet,
               isLoadingMore: state is ActiveMemberPaginationLoading,
-              empty: _emptyView(
+              empty: EmptyView(
                 icon: Icons.event_available_outlined,
                 title: 'No active members',
-                message: 'Members with a running plan show here.',
+                text: 'Members with a running plan show here.',
               ),
             );
           }
           if (state is ActiveMemberError) {
             return _errorView(state.message, () => _refreshTab(1));
           }
-          return _loadingList(isTablet);
+          return const LoadingList(rowHeight: 112);
         },
       );
     }
@@ -509,17 +433,17 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
             isTablet: isTablet,
             isLoadingMore: state is InActiveMemberPaginationLoading,
             showLastVisit: true,
-            empty: _emptyView(
+            empty: EmptyView(
               icon: Icons.emoji_events_outlined,
               title: 'Everyone is visiting',
-              message: 'No active member has been away for long.',
+              text: 'No active member has been away for long.',
             ),
           );
         }
         if (state is InActiveMemberError) {
           return _errorView(state.message, () => _refreshTab(2));
         }
-        return _loadingList(isTablet);
+        return const LoadingList(rowHeight: 112);
       },
     );
   }
@@ -532,33 +456,18 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
     bool showLastVisit = false,
     String? header,
   }) {
-    if (members.isEmpty) {
-      // Still scrollable, so pull-to-refresh works on an empty list.
-      return LayoutBuilder(
-        builder: (context, c) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: SizedBox(height: c.maxHeight, child: empty),
-        ),
-      );
-    }
+    if (members.isEmpty) return empty;
 
     final extra = (header != null ? 1 : 0);
     return ListView.separated(
       controller: scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
+      padding: const EdgeInsets.fromLTRB(AppGap.page, 0, AppGap.page, 60),
       itemCount: members.length + extra + (isLoadingMore ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         if (header != null && index == 0) {
-          return Text(
-            header,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-            ),
-          );
+          return Text(header, style: AppText.detail);
         }
         final i = index - extra;
         if (i >= members.length) {
@@ -618,155 +527,8 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
     );
   }
 
-  // ---------------------------------------------------------------- states
-
-  Widget _loadingList(bool isTablet) {
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
-      itemCount: 8,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, _) => Shimmer.fromColors(
-        baseColor: const Color(0xFFE9EAF0),
-        highlightColor: const Color(0xFFF6F7FA),
-        child: Container(
-          height: 70,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              const CircleAvatar(radius: 22, backgroundColor: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(height: 12, width: 130, color: Colors.white),
-                    const SizedBox(height: 8),
-                    Container(height: 10, width: 190, color: Colors.white),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _emptyView({
-    required IconData icon,
-    required String title,
-    required String message,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 64,
-              width: 64,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 30),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            if (actionLabel != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: onAction,
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: Text(actionLabel),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _errorView(String message, VoidCallback onRetry) {
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(
-          height: c.maxHeight,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.cloud_off_rounded,
-                    size: 44,
-                    color: AppColors.hint,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Could not load members',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: onRetry,
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _errorView(String message, Future<void> Function() onRetry) =>
+      ErrorView(message, title: 'Could not load members', onRetry: onRetry);
 
   // ---------------------------------------------------------------- receipt
 
@@ -775,9 +537,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
     MemberFeeState state,
   ) async {
     if (state is MemberFeeLoading) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Preparing the receipt...')));
+      showAppMessage(context, 'Preparing the receipt...', working: true);
     }
     if (state is PdfDownloadedState) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -785,9 +545,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
       return;
     }
     if (state is MemberFeeError) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(state.message)));
+      showAppMessage(context, state.message, failed: true);
     }
   }
 }

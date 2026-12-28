@@ -66,12 +66,11 @@ void main() {
       await pumpDashboard(
           t, OwnerDashboardLoaded(dashboardData: sample, isGymSetupComplete: true));
 
-      expect(find.text('Rahul Verma'), findsOneWidget);
       expect(find.text('Iron Fit Gym'), findsOneWidget);
-      expect(find.text('Inside now'), findsOneWidget);
+      expect(find.text('Inside the gym now'), findsOneWidget);
       expect(find.text('23'), findsOneWidget);
-      expect(find.text('87'), findsOneWidget);
-      expect(find.text('\u20B94,500'), findsOneWidget);
+      expect(find.text('87 check-ins today'), findsOneWidget);
+      expect(find.text('\u20B94,500 collected today'), findsOneWidget);
       expect(find.text('248 total'), findsOneWidget);
       expect(find.text('187'), findsOneWidget);
       expect(find.text('Ending in 7 days'), findsOneWidget);
@@ -97,7 +96,7 @@ void main() {
             OwnerDashboardLoaded(
                 dashboardData: OwnerDashboardResponse.fromJson(json), isGymSetupComplete: true));
         return t
-            .getSize(find.ancestor(of: find.text('Inside now'), matching: find.byType(InkWell)))
+            .getSize(find.ancestor(of: find.text('Inside the gym now'), matching: find.byType(InkWell)))
             .height;
       }
 
@@ -156,7 +155,7 @@ void main() {
       await pumpDashboard(t, OwnerDashboardError('Network error'));
       expect(find.text('Could not load the dashboard'), findsOneWidget);
       expect(find.text('Network error'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
     });
   });
 }

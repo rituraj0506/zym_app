@@ -3,7 +3,7 @@ import 'package:zymmanagement/owner/features/attendance/presentation/pages/atten
 import 'package:zymmanagement/owner/features/member/presentation/pages/member_details_page.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/profile_page.dart';
 import 'package:zymmanagement/owner/features/selfscan/presentation/pages/gym_attendance_settings_page.dart';
-import '../theme/app_colors.dart';
+import '../widgets/ui.dart';
 import 'custom_bottom_navbar.dart';
 import 'features/home/presentation/pages/owner_dashboard_page.dart';
 
@@ -69,33 +69,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return WillPopScope(
       onWillPop: () async {
         if (selectedIndex == 0) {
-          final shouldExit = await showDialog(
-            context: context,
-            builder: (context) {
-              return AlertDialog(
-                title: const Text("Exit App"),
-                content: const Text(
-                  "Are you sure you want to exit?",
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context, false);
-                    },
-                    child: const Text("No"),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context, true);
-                    },
-                    child: const Text("Yes"),
-                  ),
-                ],
-              );
-            },
+          return confirmDialog(
+            context,
+            title: 'Exit the app?',
+            text: 'You stay logged in.',
+            yes: 'Exit',
           );
-
-          return shouldExit ?? false;
         } else {
           setState(() {
             selectedIndex = 0;
@@ -110,42 +89,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         body: screens[selectedIndex],
 
-        // floatingActionButton: GestureDetector(
-        //   onTap: () {
-        //     onTabTapped(2);
-        //   },
-
-        floatingActionButton: GestureDetector(
-          onTap: openGymQr,
-
-          child: Container(
-            height: 68,
-            width: 68,
-
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF8B5CF6),
-                  Color(0xFF6D28D9),
-                ],
-              ),
-
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(.35),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-
-            child: const Icon(
-              Icons.qr_code_2_rounded,
-              color: Colors.white,
-              size: 32,
-            ),
+        floatingActionButton: SizedBox.square(
+          dimension: 64,
+          child: FloatingActionButton(
+            tooltip: 'Attendance QR',
+            onPressed: openGymQr,
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            elevation: 2,
+            shape: const CircleBorder(),
+            child: const Icon(Icons.qr_code_2_rounded, size: 32),
           ),
         ),
 

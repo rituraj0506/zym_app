@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../models/attendance_by_date_response.dart' as by_date;
 import '../../../../models/today_attendance_response.dart';
 import '../../../../models/today_checkoutmember_response.dart';
 import '../../../../models/today_presentmember_response.dart';
 import 'attendance_source_badge.dart';
-import 'package:zymmanagement/utils/photo_config.dart'; // PHOTO: off for now
 
 /// One check-in as the list shows it, whichever API list it came from.
 class AttendanceVisit {
@@ -129,7 +128,6 @@ class AttendanceVisitTile extends StatelessWidget {
     this.pastDay = false,
   });
 
-  static const green = Color(0xFF16A34A);
   static final _time = DateFormat('h:mm a');
 
   @override
@@ -154,131 +152,33 @@ class AttendanceVisitTile extends StatelessWidget {
       }
     }
 
-    final hasPhoto = showPhoto(v.photo);
+    final name = v.name.isEmpty ? 'Member' : v.name;
+    final label = inside
+        ? (pastDay ? 'No check-out' : 'Inside')
+        : (v.autoCheckout ? 'Auto out' : 'Left');
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border.withValues(alpha: .7)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: AppColors.primaryLight,
-            backgroundImage: hasPhoto
-                ? NetworkImage(v.photo.replaceAll('127.0.0.1', '10.0.2.2'))
-                : null,
-            onBackgroundImageError: hasPhoto ? (_, _) {} : null,
-            child: hasPhoto
-                ? null
-                : Text(
-                    _initials(v.name),
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        v.name.isEmpty ? 'Member' : v.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    AttendanceSourceBadge(
-                      source: v.source,
-                      checkOutSource: v.checkOutSource,
-                      flagged: v.flagged,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  times,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _pill(
-                inside
-                    ? (pastDay ? 'No check-out' : 'Inside')
-                    : (v.autoCheckout ? 'Auto out' : 'Left'),
-                inside && !pastDay ? green : AppColors.textSecondary,
-              ),
-              if (duration != null) ...[
-                const SizedBox(height: 5),
-                Text(
-                  duration,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: AppListRow(
+        leading: InitialsAvatar(name, photo: v.photo),
+        title: name,
+        detail: times,
+        below: AttendanceSourceBadge.isNeeded(
+                source: v.source, checkOutSource: v.checkOutSource, flagged: v.flagged)
+            ? AttendanceSourceBadge(
+                source: v.source, checkOutSource: v.checkOutSource, flagged: v.flagged)
+            : null,
+        trailing: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            StatusLabel(label, inside && !pastDay ? Status.good : Status.neutral),
+            if (duration != null) ...[
+              const SizedBox(height: AppGap.xs),
+              Text(duration, style: AppText.small),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _pill(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: color,
+          ],
         ),
       ),
     );
   }
-}
-
-String _initials(String text) {
-  final parts = text
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) {
-    final s = parts.first;
-    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
 }

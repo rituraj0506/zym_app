@@ -3,19 +3,25 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 
-/// Short message at the bottom: something was done, or it [failed].
+/// Short message at the bottom: something was done, it [failed], or it is being
+/// done now ([working]).
 /// It takes the place of a message that is still showing.
-void showAppMessage(BuildContext context, String text, {bool failed = false}) {
+void showAppMessage(BuildContext context, String text,
+    {bool failed = false, bool working = false}) {
+  final (ground, icon) = failed
+      ? (AppColors.error, Icons.error_outline_rounded)
+      : working
+          ? (AppColors.textPrimary, Icons.hourglass_empty_rounded)
+          : (AppColors.success, Icons.check_circle_outline_rounded);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: failed ? AppColors.error : AppColors.success,
+      backgroundColor: ground,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.field)),
       content: Row(
         children: [
-          Icon(failed ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-              color: Colors.white),
+          Icon(icon, color: Colors.white),
           const SizedBox(width: AppGap.m),
           Expanded(child: Text(text)),
         ],

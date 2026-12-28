@@ -1,10 +1,8 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../../../theme/app_colors.dart';
-import '../../../../../utils/photo_config.dart';
+import '../../../../../widgets/ui.dart';
 
 /// One member in the owner's Members list: a compact row with the plan and
 /// when it ends, quick Call / WhatsApp, and a menu (profile, edit, receipt).
@@ -44,10 +42,9 @@ class MemberTile extends StatelessWidget {
     this.showLastVisit = false,
   });
 
-  static const green = Color(0xFF16A34A);
-  static const amber = Color(0xFFD97706);
-  static const red = Color(0xFFDC2626);
-  static const whatsapp = Color(0xFF25D366);
+  static const green = AppColors.success;
+  static const amber = AppColors.warning;
+  static const red = AppColors.error;
 
   @override
   Widget build(BuildContext context) {
@@ -57,122 +54,57 @@ class MemberTile extends StatelessWidget {
         : statusInfo(expiryDate, status, now);
 
     return RepaintBoundary(
-      child: Material(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border.withValues(alpha: .7)),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: Column(
+          children: [
+            // Who, and which plan.
+            AppListRow(
+              padding: const EdgeInsets.fromLTRB(AppGap.l, AppGap.m, AppGap.xs, AppGap.s),
+              leading: InitialsAvatar(name, photo: image, size: isTablet ? 48 : 44),
+              title: name.isNotEmpty ? name : 'Member',
+              detail: _planLabel(),
+              trailing: IconButton(
+                tooltip: 'More',
+                onPressed: () => _showOptions(context),
+                icon: const Icon(Icons.more_vert_rounded,
+                    size: 20, color: AppColors.textSecondary),
+              ),
             ),
-            child: Column(
-              children: [
-                // Who, and which plan.
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 4, 10),
-                  child: Row(
-                    children: [
-                      _avatar(),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name.isNotEmpty ? name : 'Member',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: isTablet ? 16 : 15,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _planLabel(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'More',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => _showOptions(context),
-                        icon: const Icon(
-                          Icons.more_vert_rounded,
-                          size: 20,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+            const Divider(height: 1, thickness: 1, color: AppColors.divider),
+            // Where the membership stands, and quick contact.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppGap.l, 6, AppGap.s, 6),
+              child: Row(
+                children: [
+                  Container(
+                    height: 8,
+                    width: 8,
+                    decoration: BoxDecoration(color: info.dot, shape: BoxShape.circle),
                   ),
-                ),
-                const Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: AppColors.divider,
-                ),
-                // Where the membership stands, and quick contact.
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-                  child: Row(
-                    children: [
-                      Container(
-                        height: 8,
-                        width: 8,
-                        decoration: BoxDecoration(
-                          color: info.dot,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          info.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: info.text,
-                          ),
-                        ),
-                      ),
-                      _contactButton(
-                        tooltip: 'Call',
-                        onTap: mobNo.isEmpty ? null : _callMember,
-                        child: const Icon(
-                          Icons.call_outlined,
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _contactButton(
-                        tooltip: 'WhatsApp',
-                        onTap: mobNo.isEmpty ? null : _openWhatsapp,
-                        child: const FaIcon(
-                          FontAwesomeIcons.whatsapp,
-                          size: 18,
-                          color: whatsapp,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: AppGap.s),
+                  Expanded(
+                    child: Text(info.label,
+                        style: AppText.detail
+                            .copyWith(color: info.text, fontWeight: FontWeight.w600)),
                   ),
-                ),
-              ],
+                  _contactButton(
+                    tooltip: 'Call',
+                    onTap: mobNo.isEmpty ? null : _callMember,
+                    child: const Icon(Icons.call_outlined, size: 19, color: AppColors.primary),
+                  ),
+                  const SizedBox(width: AppGap.s),
+                  _contactButton(
+                    tooltip: 'WhatsApp',
+                    onTap: mobNo.isEmpty ? null : _openWhatsapp,
+                    child: const FaIcon(FontAwesomeIcons.whatsapp,
+                        size: 19, color: AppColors.whatsapp),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -204,8 +136,8 @@ class MemberTile extends StatelessWidget {
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: Container(
-          height: 34,
-          width: 34,
+          height: 40,
+          width: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.border),
@@ -215,31 +147,6 @@ class MemberTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _avatar() {
-    final hasImage = showPhoto(image); // PHOTO: off for now, see photo_config.dart
-    final radius = isTablet ? 24.0 : 22.0;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: AppColors.primaryLight,
-      backgroundImage: hasImage
-          ? CachedNetworkImageProvider(
-              image.replaceAll('127.0.0.1', '10.0.2.2'),
-            )
-          : null,
-      onBackgroundImageError: hasImage ? (_, _) {} : null,
-      child: hasImage
-          ? null
-          : Text(
-              initialsOf(name),
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
-            ),
     );
   }
 
@@ -278,18 +185,13 @@ class MemberTile extends StatelessWidget {
   void _showOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheet) {
         Widget option(IconData icon, String label, VoidCallback? action) {
           return ListTile(
             leading: Icon(icon, color: AppColors.textPrimary),
-            title: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
-            ),
+            title: Text(label, style: AppText.body),
             onTap: () {
               Navigator.pop(sheet);
               action?.call();
@@ -298,45 +200,20 @@ class MemberTile extends StatelessWidget {
         }
 
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 8),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: AppGap.s),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    height: 4,
-                    width: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                  child: Text(
-                    name.isNotEmpty ? name : 'Member',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(AppGap.l, 0, AppGap.l, AppGap.s),
+                  child: Text(name.isNotEmpty ? name : 'Member', style: AppText.section),
                 ),
-                option(
-                  Icons.person_outline_rounded,
-                  'View profile',
-                  onViewProfile,
-                ),
+                option(Icons.person_outline_rounded, 'View profile', onViewProfile),
                 option(Icons.edit_outlined, 'Edit member', onEdit),
                 if (onDownloadPdf != null)
-                  option(
-                    Icons.receipt_long_outlined,
-                    'Share receipt',
-                    onDownloadPdf,
-                  ),
+                  option(Icons.receipt_long_outlined, 'Share receipt', onDownloadPdf),
               ],
             ),
           ),
@@ -444,16 +321,4 @@ StatusInfo visitInfo(DateTime? lastVisit, DateTime now) {
   );
 }
 
-String initialsOf(String text) {
-  final parts = text
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) {
-    final s = parts.first;
-    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
+String initialsOf(String text) => InitialsAvatar.of(text);

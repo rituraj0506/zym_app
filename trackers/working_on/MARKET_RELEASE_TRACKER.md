@@ -160,6 +160,15 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - **Not in this step:** dark mode, new screens, backend, app icon.
   - **Rollback:** revert the app commit; no data or backend change.
 - [ ] **4.3 Owner screens** moved to it, 4–5 at a time, with before / after screenshots.
+  - **Groups:** (1) owner home with the bottom bar, Members, Attendance (today and past day), Renewals, Payments; (2) Add member, member profile, import, share logins, renew, remove; (3) Plans, Add / Edit plan, gym details, edit and create gym; (4) Profile, change password, help, Send notice, gym QR, and the login, first password, paused and splash screens. Each group is planned, built and pushed on its own.
+  - [x] **Group 1**
+    - **Owner home:** gym name with the date above it; main card with the big "Inside the gym now", check-ins and money collected today beside it; four number tiles (active, this month, ending in orange, expired in red); Add member as the main action, then Plans and Send notice; Plans ending soon and Recent check-ins as list rows. "Add plan" leaves the home screen (it is on Plans). The profile picture stays top right; the bell of the picture is left out, as owners have no inbox.
+    - **Bottom bar:** flat violet, "Dashboard" becomes "Home", the gym QR button stays in the middle.
+    - **Members, Attendance, Renewals, Payments:** same content and actions, on the shared parts; status colours that can be read; flat violet money card; names and times no longer cut (a flagged visit's label moves under the name, a payment's time gets its own place).
+    - **All five:** one look for loading, empty and "Try again" (three different ones today); messages with `showAppMessage`. The owner's own private copies of card, pill, initials and error view are removed.
+    - **Not changed:** what a button does, what is loaded, search, tabs, receipts, WhatsApp texts, the backend.
+    - **Tests:** the 45 screen tests of these pages keep passing (only texts changed on purpose are edited, and listed); new: each page at 320 wide and 1.3x text with long names and large amounts, no overflow; the bottom bar opens the right tab. Before / after screenshots of every state, plus the bottom bar.
+    - **Rollback:** revert the app commit.
 - [ ] **4.4 Member screens** rebuilt with the engagement features:
   - streak and "X days this month", with a weekly goal the member sets;
   - attendance calendar;
@@ -330,3 +339,10 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** new `design_system_test.dart` 18 and one for the Today card (fails on the old code); without its guard the double tap test fails. App 479 pass, only the old template counter test fails. Analyzer: nothing new.
   - **Changed on purpose:** the date text in `owner_attendance_page_test.dart`.
   - **Not checked:** a real phone, an Android build; member screens have no screenshots yet, so the new font wasn't looked at there.
+- 28 Dec 2026: 4.2 pushed (app `4c416ed`). Step 4.3 split in four groups; group 1 planned, no code.
+- 28 Dec 2026: Step 4.3, group 1 built as planned: owner home and bottom bar, Members, Attendance (today, past day), Renewals, Payments.
+  - **App:** the five screens use `lib/widgets/`; new there: `app_page.dart` (page header, search box, small button), main card, tile grid, loading list. Their private copies are removed.
+  - **Decided while building:** on Renewals the status is under the plan and "Remind" and "Renew" share a line of their own, the same on every card (next to the status they did not always fit). The payment mode is a grey label, as its colours had no meaning. "Retry" is now "Try again" on these screens; the others follow with their group. The exit question is "Exit the app?".
+  - **Tests:** new `owner_screens_look_test.dart`: 15 states at 320 wide with 1.3x text and at 390, long names and large amounts; flagged name, payment time and tab names not cut; the bottom bar opens each tab, Back goes home and asks before closing.
+  - **Changed on purpose in old tests:** "Retry" to "Try again" (5), the texts of the home card and header (3), initials of a one-word name (1).
+  - **Not checked:** a real phone, an Android build. The other owner screens still have the old layout.

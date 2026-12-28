@@ -132,7 +132,7 @@ void main() {
       expect(find.text('Could not load members'), findsOneWidget);
       expect(find.text('No internet connection'), findsOneWidget);
       final before = cubit.loads;
-      await t.tap(find.text('Retry'));
+      await t.tap(find.text('Try again'));
       await t.pump();
       expect(cubit.loads, before + 1);
     });

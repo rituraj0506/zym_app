@@ -120,7 +120,7 @@ void main() {
     expect(find.text('Could not load attendance'), findsOneWidget);
     expect(find.text('Server is busy'), findsOneWidget);
     final before = cubit.loads;
-    await t.tap(find.text('Retry'));
+    await t.tap(find.text('Try again'));
     await t.pump();
     expect(cubit.loads, before + 1);
   });

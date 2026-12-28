@@ -177,7 +177,7 @@ void main() {
       final cubit = await pumpPage(t, FakeExpiredCubit(error: 'No internet connection'));
       expect(find.text('Could not load renewals'), findsOneWidget);
       final before = cubit.loads;
-      await t.tap(find.text('Retry'));
+      await t.tap(find.text('Try again'));
       await t.pump();
       expect(cubit.loads, before + 1);
     });

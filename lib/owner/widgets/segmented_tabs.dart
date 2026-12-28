@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../widgets/ui.dart';
 
 /// One tab of [SegmentedTabs]: a label and an optional count.
 class SegmentItem {
@@ -28,7 +28,7 @@ class SegmentedTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDEEF3),
+        color: AppColors.border,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -49,7 +49,7 @@ class SegmentedTabs extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          height: 38,
+          height: 42,
           decoration: BoxDecoration(
             color: isSelected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
@@ -63,47 +63,38 @@ class SegmentedTabs extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.center,
+          // On a narrow phone the label gets smaller instead of being cut.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                Text(
                   item.label,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+                  style: AppText.detail.copyWith(
+                    fontWeight: isSelected ? FontWeight.w700 : null,
+                    color: isSelected ? AppColors.textPrimary : null,
                   ),
                 ),
-              ),
-              if (item.count != null) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primaryLight
-                        : Colors.white.withValues(alpha: .7),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${item.count}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
+                if (item.count != null) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.primaryLight : AppColors.background,
+                      borderRadius: BorderRadius.circular(AppRadius.field),
+                    ),
+                    child: Text(
+                      '${item.count}',
+                      style: AppText.small
+                          .copyWith(color: isSelected ? AppColors.primaryDark : null),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

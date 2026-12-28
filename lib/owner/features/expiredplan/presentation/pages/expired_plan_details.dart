@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../widgets/segmented_tabs.dart';
 import '../../../home/presentation/cubit/owner_dashboard_cubit.dart';
 import '../../../home/presentation/cubit/owner_dashboard_state.dart';
@@ -104,10 +103,6 @@ class ExpiredMemberDetails extends StatefulWidget {
 class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
   late int selectedTab = widget.initialTab;
   final ScrollController _scrollController = ScrollController();
-
-  static const _amber = Color(0xFFD97706);
-  static const _red = Color(0xFFDC2626);
-  static const _whatsapp = Color(0xFF25D366);
 
   @override
   void initState() {
@@ -221,20 +216,9 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        titleSpacing: Navigator.of(context).canPop() ? 0 : 18,
-        title: const Text(
-          'Renewals',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        titleSpacing: Navigator.of(context).canPop() ? 0 : AppGap.page,
+        title: const Text('Renewals'),
       ),
       body: BlocBuilder<ExpiredPlanCubit, ExpiredPlanState>(
         builder: (context, state) {
@@ -252,14 +236,10 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
 
           Widget body;
           if (!hasData && state is ExpiredPlanError) {
-            body = _message(
-              icon: Icons.cloud_off_rounded,
-              title: 'Could not load renewals',
-              text: _clean(state.message),
-              action: () => cubit.fetchAll(),
-            );
+            body = ErrorView(_clean(state.message),
+                title: 'Could not load renewals', onRetry: cubit.fetchAll);
           } else if (!hasData) {
-            body = _loading();
+            body = const LoadingList(rowHeight: 150);
           } else {
             body = _list(selectedTab == 0 ? soon : ended);
           }
@@ -271,7 +251,7 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
+                    padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.xs, AppGap.page, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -288,8 +268,9 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
                           ],
                           selected: selectedTab,
                           onChanged: (i) {
-                            if (_scrollController.hasClients)
+                            if (_scrollController.hasClients) {
                               _scrollController.jumpTo(0);
+                            }
                             setState(() => selectedTab = i);
                           },
                         ),
@@ -298,10 +279,7 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
                           selectedTab == 0
                               ? 'Plans ending in the next 7 days. Remind them before the last day.'
                               : 'Plans that have ended. Renew to continue, or rejoin to start fresh from today.',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                          ),
+                          style: AppText.detail,
                         ),
                       ],
                     ),
@@ -309,7 +287,6 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
                   const SizedBox(height: 12),
                   Expanded(
                     child: RefreshIndicator(
-                      color: AppColors.primary,
                       onRefresh: () => cubit.fetchAll(),
                       child: body,
                     ),
@@ -330,30 +307,22 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
 
   Widget _list(List<RenewalMember> members) {
     if (members.isEmpty) {
-      return LayoutBuilder(
-        builder: (context, c) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: SizedBox(
-            height: c.maxHeight,
-            child: _message(
-              icon: selectedTab == 0
-                  ? Icons.event_available_outlined
-                  : Icons.verified_outlined,
-              title: selectedTab == 0
-                  ? 'No plans ending soon'
-                  : 'No expired plans',
-              text: selectedTab == 0
-                  ? 'Nobody\'s plan ends in the next 7 days.'
-                  : 'Every member has a running plan.',
-            ),
-          ),
-        ),
-      );
+      return selectedTab == 0
+          ? const EmptyView(
+              icon: Icons.event_available_outlined,
+              title: 'No plans ending soon',
+              text: 'Nobody\'s plan ends in the next 7 days.',
+            )
+          : const EmptyView(
+              icon: Icons.verified_outlined,
+              title: 'No expired plans',
+              text: 'Every member has a running plan.',
+            );
     }
     return ListView.separated(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+      padding: const EdgeInsets.fromLTRB(AppGap.page, 0, AppGap.page, AppGap.xl),
       itemCount: members.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (_, i) => _card(members[i]),
@@ -362,173 +331,77 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
 
   Widget _card(RenewalMember m) {
     final expired = selectedTab == 1;
-    final status = renewalStatus(m.expiryDate, DateTime.now());
-    final color = expired ? _red : _amber;
+    final color = expired ? AppColors.error : AppColors.warning;
     final hasPhone = m.phone.isNotEmpty;
+    final name = m.name.isEmpty ? 'Member' : m.name;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border.withValues(alpha: .7)),
-      ),
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 4, 10),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: AppColors.primaryLight,
-                  child: Text(
-                    _initials(m.name.isEmpty ? 'Member' : m.name),
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+          AppListRow(
+            padding: const EdgeInsets.fromLTRB(AppGap.l, AppGap.m, AppGap.xs, AppGap.s),
+            leading: InitialsAvatar(name),
+            title: name,
+            detail: [
+              if (m.planName.isNotEmpty) m.planName,
+              if (hasPhone) m.phone,
+            ].join('  \u00B7  '),
+            below: Text(
+              renewalStatus(m.expiryDate, DateTime.now()),
+              style: AppText.detail.copyWith(color: color, fontWeight: FontWeight.w700),
+            ),
+            trailing: PopupMenuButton<String>(
+              tooltip: 'More',
+              color: Colors.white,
+              icon: const Icon(Icons.more_vert_rounded,
+                  color: AppColors.textSecondary, size: 20),
+              onSelected: (v) {
+                if (v == 'call') _call(m.phone);
+                if (v == 'delete') _openDeleteSheet(m.id);
+              },
+              itemBuilder: (_) => [
+                if (hasPhone)
+                  const PopupMenuItem(
+                    value: 'call',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.call_outlined),
+                      title: Text('Call', style: AppText.body),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        m.name.isEmpty ? 'Member' : m.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          if (m.planName.isNotEmpty) m.planName,
-                          if (hasPhone) m.phone,
-                        ].join('  \u00B7  '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                PopupMenuItem(
+                  value: 'delete',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+                    title: Text('Delete member',
+                        style: AppText.body.copyWith(color: AppColors.error)),
                   ),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'More',
-                  icon: const Icon(
-                    Icons.more_vert_rounded,
-                    color: AppColors.textSecondary,
-                    size: 20,
-                  ),
-                  onSelected: (v) {
-                    if (v == 'call') _call(m.phone);
-                    if (v == 'delete') _openDeleteSheet(m.id);
-                  },
-                  itemBuilder: (_) => [
-                    if (hasPhone)
-                      const PopupMenuItem(
-                        value: 'call',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.call_outlined),
-                          title: Text('Call'),
-                        ),
-                      ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          Icons.delete_outline_rounded,
-                          color: _red,
-                        ),
-                        title: Text(
-                          'Delete member',
-                          style: TextStyle(color: _red),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
           ),
           const Divider(height: 1, color: AppColors.divider),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            padding: const EdgeInsets.all(AppGap.m),
             child: Row(
               children: [
-                Container(
-                  height: 8,
-                  width: 8,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    status,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                ),
-                if (hasPhone)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: OutlinedButton.icon(
+                if (hasPhone) ...[
+                  Expanded(
+                    child: SmallButton(
+                      'Remind',
+                      icon: const FaIcon(FontAwesomeIcons.whatsapp,
+                          size: 16, color: AppColors.whatsapp),
                       onPressed: () => _remind(m),
-                      icon: const FaIcon(
-                        FontAwesomeIcons.whatsapp,
-                        size: 15,
-                        color: _whatsapp,
-                      ),
-                      label: const Text(
-                        'Remind',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        side: const BorderSide(color: AppColors.border),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
                     ),
                   ),
-                FilledButton(
-                  onPressed: () =>
-                      _openRenewOrRejoinSheet(m, allowRejoin: expired),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Renew',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  const SizedBox(width: AppGap.s),
+                ],
+                Expanded(
+                  child: AppButton('Renew',
+                      wide: false,
+                      onPressed: () => _openRenewOrRejoinSheet(m, allowRejoin: expired)),
                 ),
               ],
             ),
@@ -537,97 +410,4 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
       ),
     );
   }
-
-  // ---------------------------------------------------------------- states
-
-  Widget _loading() {
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
-      itemCount: 6,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, _) => Shimmer.fromColors(
-        baseColor: const Color(0xFFE9EAF0),
-        highlightColor: const Color(0xFFF6F7FA),
-        child: Container(
-          height: 112,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _message({
-    required IconData icon,
-    required String title,
-    required String text,
-    VoidCallback? action,
-  }) {
-    final content = Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 0, 32, 60),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 64,
-              width: 64,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 30),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            if (action != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton(onPressed: action, child: const Text('Retry')),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (action == null) return content;
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(height: c.maxHeight, child: content),
-      ),
-    );
-  }
-}
-
-String _initials(String text) {
-  final parts = text
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) {
-    final s = parts.first;
-    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
 }

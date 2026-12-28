@@ -35,7 +35,7 @@ class AppTheme {
       outlineVariant: AppColors.border,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       foregroundColor: AppColors.textPrimary,
       elevation: 0,
       centerTitle: false,
@@ -82,6 +82,14 @@ class AppTheme {
       titleTextStyle: AppText.section.copyWith(fontFamily: AppText.family),
       contentTextStyle: AppText.body
           .copyWith(fontFamily: AppText.family, color: AppColors.textSecondary),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      dragHandleColor: AppColors.border,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.main)),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.textPrimary,

@@ -6,4 +6,5 @@ export '../theme/app_text.dart';
 export 'app_button.dart';
 export 'app_card.dart';
 export 'app_message.dart';
+export 'app_page.dart';
 export 'app_states.dart';

@@ -30,6 +30,9 @@ class AppColors {
   /// Warnings on a dark ground (the scanner's camera view).
   static const Color warningOnDark = Color(0xFFFFB020);
 
+  /// WhatsApp's own green, for its icon only (too pale for text).
+  static const Color whatsapp = Color(0xFF25D366);
+
   // Lines
   static const Color border = Color(0xFFE9E6F2);
   static const Color divider = Color(0xFFF1EFF7);

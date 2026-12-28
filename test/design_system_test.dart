@@ -219,7 +219,7 @@ void main() {
 
   test('initials', () {
     expect(InitialsAvatar.of('Priya Sharma'), 'PS');
-    expect(InitialsAvatar.of('  asha  '), 'A');
+    expect(InitialsAvatar.of('  asha  '), 'AS');
     expect(InitialsAvatar.of('Ram Kumar Das'), 'RK');
     expect(InitialsAvatar.of(''), '?');
     expect(InitialsAvatar.of('🙂 Asha'), '🙂A');

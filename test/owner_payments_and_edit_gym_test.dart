@@ -172,7 +172,7 @@ void main() {
     testWidgets('error with Retry', (t) async {
       final cubit = await pumpPay(t, FakeTransactionCubit(const [], error: 'No internet connection'));
       expect(find.text('Could not load payments'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
       expect(cubit.loads, greaterThanOrEqualTo(1));
     });
   });

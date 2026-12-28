@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../widgets/ui.dart';
 
+/// The owner's bottom bar: four tabs with room in the middle for the gym QR button.
 class CustomBottomNav extends StatelessWidget {
   final int selectedIndex;
-  final Function(int) onItemTapped;
+  final ValueChanged<int> onItemTapped;
 
   const CustomBottomNav({
     super.key,
@@ -14,100 +15,54 @@ class CustomBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 82,
-
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
         color: Colors.white,
-
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(28),
-          topRight: Radius.circular(28),
-        ),
-
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(.06),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
-
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _navItem(
-            icon: Icons.home_filled,
-            label: "Dashboard",
-            index: 0,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 72,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _item(0, 'Home', Icons.home_outlined),
+              _item(1, 'Members', Icons.groups_outlined),
+              const SizedBox(width: 72), // the gym QR button
+              _item(2, 'Attendance', Icons.fact_check_outlined),
+              _item(3, 'Profile', Icons.person_outline_rounded),
+            ],
           ),
-
-          _navItem(
-            icon: Icons.groups_rounded,
-            label: "Members",
-            index: 1,
-          ),
-
-          // space for the centre Gym QR button
-          const SizedBox(width: 40),
-
-          _navItem(
-            icon: Icons.fact_check_outlined,
-            label: "Attendance",
-            index: 2,
-          ),
-
-          _navItem(
-            icon: Icons.person_outline_rounded,
-            label: "Profile",
-            index: 3,
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _navItem({
-    required IconData icon,
-    required String label,
-    required int index,
-  }) {
-    final bool isSelected = selectedIndex == index;
-
-    return GestureDetector(
-      onTap: () {
-        onItemTapped(index);
-      },
-
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 24,
-            color: isSelected
-                ? AppColors.primary
-                : Colors.grey.shade500,
+  Widget _item(int index, String label, IconData icon) {
+    final selected = selectedIndex == index;
+    final color = selected ? AppColors.primary : AppColors.textSecondary;
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: InkResponse(
+          onTap: () => onItemTapped(index),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 24, color: color),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: AppText.small.copyWith(
+                        color: color, fontWeight: selected ? FontWeight.w800 : null)),
+              ),
+            ],
           ),
-
-          const SizedBox(height: 4),
-
-          Text(
-            label,
-
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isSelected
-                  ? FontWeight.w600
-                  : FontWeight.w500,
-
-              color: isSelected
-                  ? AppColors.primary
-                  : Colors.grey.shade500,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

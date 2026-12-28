@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:shimmer/shimmer.dart';
 
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../widgets/segmented_tabs.dart';
 import '../cubit/attendance_cubit.dart';
 import '../cubit/attendance_state.dart';
@@ -72,7 +71,6 @@ class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: BlocConsumer<AttendanceCubit, AttendanceState>(
         listenWhen: (_, s) => s is AttendanceError,
         listener: (context, state) {
@@ -80,9 +78,7 @@ class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
           final cubit = context.read<AttendanceCubit>();
           if (state is AttendanceError &&
               cubit.todayAttendanceResponseModel != null) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.message)));
+            showAppMessage(context, state.message, failed: true);
           }
         },
         builder: (context, state) {
@@ -120,9 +116,10 @@ class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
 
           Widget body;
           if (!hasData && state is AttendanceError) {
-            body = _errorView(state.message);
+            body = ErrorView(state.message,
+                title: 'Could not load attendance', onRetry: _refresh);
           } else if (!hasData) {
-            body = _loadingList();
+            body = const LoadingList();
           } else {
             body = _visitList(
               list,
@@ -138,14 +135,26 @@ class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                      padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.l, AppGap.page, 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _header(),
-                          const SizedBox(height: 16),
-                          _searchField(),
-                          const SizedBox(height: 14),
+                          PageHeader(
+                            'Attendance',
+                            detail: 'Today, ${DateFormat('EEE d MMM').format(DateTime.now())}',
+                            actions: [
+                              SmallButton('Past days',
+                                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                                  onPressed: _openPastDay),
+                            ],
+                          ),
+                          const SizedBox(height: AppGap.l),
+                          AppSearchField(
+                            controller: searchController,
+                            hint: 'Search today\'s check-ins',
+                            onChanged: (v) => setState(() => query = v),
+                          ),
+                          const SizedBox(height: AppGap.m),
                           SegmentedTabs(
                             items: [
                               SegmentItem('All', counts[0]),
@@ -161,7 +170,6 @@ class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
                     const SizedBox(height: 12),
                     Expanded(
                       child: RefreshIndicator(
-                        color: AppColors.primary,
                         onRefresh: _refresh,
                         child: body,
                       ),
@@ -172,92 +180,6 @@ class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------- header
-
-  Widget _header() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Attendance',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Today, ${DateFormat('EEE d MMM').format(DateTime.now())}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: _openPastDay,
-          icon: const Icon(Icons.calendar_today_outlined, size: 17),
-          label: const Text(
-            'Past days',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
-            backgroundColor: Colors.white,
-            side: BorderSide(color: AppColors.border.withValues(alpha: .9)),
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _searchField() {
-    return TextField(
-      controller: searchController,
-      onChanged: (v) => setState(() => query = v),
-      style: const TextStyle(fontSize: 14.5),
-      decoration: InputDecoration(
-        hintText: 'Search today\'s check-ins',
-        hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.hint),
-        suffixIcon: query.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                onPressed: () {
-                  searchController.clear();
-                  FocusScope.of(context).unfocus();
-                  setState(() => query = '');
-                },
-                icon: const Icon(Icons.close_rounded, size: 20),
-              ),
-        filled: true,
-        fillColor: Colors.white,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.border.withValues(alpha: .9)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
-        ),
       ),
     );
   }
@@ -290,153 +212,15 @@ class _AttendanceDetailsPageState extends State<AttendanceDetailsPage> {
                 'Members check in by scanning your gym QR, or you can mark them from their profile.',
               ),
             };
-      return LayoutBuilder(
-        builder: (context, c) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: SizedBox(
-            height: c.maxHeight,
-            child: _emptyView(icon, title, message),
-          ),
-        ),
-      );
+      return EmptyView(icon: icon, title: title, text: message);
     }
 
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
+      padding: const EdgeInsets.fromLTRB(AppGap.page, 0, AppGap.page, 60),
       itemCount: list.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (_, i) => AttendanceVisitTile(visit: list[i]),
-    );
-  }
-
-  // ---------------------------------------------------------------- states
-
-  Widget _loadingList() {
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
-      itemCount: 7,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, _) => Shimmer.fromColors(
-        baseColor: const Color(0xFFE9EAF0),
-        highlightColor: const Color(0xFFF6F7FA),
-        child: Container(
-          height: 70,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              const CircleAvatar(radius: 22, backgroundColor: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(height: 12, width: 130, color: Colors.white),
-                    const SizedBox(height: 8),
-                    Container(height: 10, width: 170, color: Colors.white),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _emptyView(IconData icon, String title, String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 64,
-              width: 64,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 30),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _errorView(String message) {
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(
-          height: c.maxHeight,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.cloud_off_rounded,
-                    size: 44,
-                    color: AppColors.hint,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Could not load attendance',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: _refresh,
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

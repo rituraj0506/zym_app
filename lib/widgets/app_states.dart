@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -19,6 +20,41 @@ class LoadingView extends StatelessWidget {
           Text(text!, textAlign: TextAlign.center, style: AppText.detail),
         ],
       ]);
+}
+
+/// Grey cards in the place of a list that is on the way. [first] is the height
+/// of a larger card on top, if the screen has one.
+class LoadingList extends StatelessWidget {
+  final int rows;
+  final double rowHeight;
+  final double? first;
+  final double top;
+
+  const LoadingList({super.key, this.rows = 7, this.rowHeight = 72, this.first, this.top = 0});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Loading',
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(AppGap.page, top, AppGap.page, AppGap.xl),
+          children: [
+            for (final height in [?first, for (var i = 0; i < rows; i++) rowHeight])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Shimmer.fromColors(
+                  baseColor: AppColors.border,
+                  highlightColor: AppColors.background,
+                  child: Container(
+                    height: height,
+                    decoration: BoxDecoration(
+                        color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.card)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 /// Nothing here yet: says so, and offers the next step.
@@ -48,18 +84,25 @@ class EmptyView extends StatelessWidget {
       ]);
 }
 
-/// Loading failed: a plain text (from app_error.dart) and "Try again".
+/// Loading failed: what failed, a plain text why (from app_error.dart), and
+/// "Try again".
 class ErrorView extends StatelessWidget {
+  final String? title;
   final String text;
   final FutureOr<void> Function() onRetry;
 
-  const ErrorView(this.text, {super.key, required this.onRetry});
+  const ErrorView(this.text, {super.key, this.title, required this.onRetry});
 
   @override
   Widget build(BuildContext context) => _Centered(children: [
         const _RoundIcon(Icons.cloud_off_rounded, AppColors.error, AppColors.errorBg),
         const SizedBox(height: AppGap.l),
-        Text(text, textAlign: TextAlign.center, style: AppText.body),
+        if (title != null) ...[
+          Text(title!, textAlign: TextAlign.center, style: AppText.section),
+          const SizedBox(height: AppGap.xs),
+        ],
+        Text(text,
+            textAlign: TextAlign.center, style: title == null ? AppText.body : AppText.detail),
         const SizedBox(height: AppGap.page),
         AppButton.soft('Try again', icon: Icons.refresh_rounded, onPressed: onRetry),
       ]);
@@ -80,16 +123,28 @@ class _RoundIcon extends StatelessWidget {
       );
 }
 
-/// Centred, and scrolls when a small phone with large text has no room for it.
+/// Centred in its place, and scrolls when there is no room for it. It can always
+/// be pulled, so pull-to-refresh works on it too.
 class _Centered extends StatelessWidget {
   final List<Widget> children;
   const _Centered({required this.children});
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppGap.xl),
-          child: Column(mainAxisSize: MainAxisSize.min, children: children),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.all(AppGap.xl),
+      child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: children)),
+    );
+    return LayoutBuilder(
+      builder: (_, place) => place.hasBoundedHeight
+          ? SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: place.maxHeight),
+                child: content,
+              ),
+            )
+          : content, // inside a list, which scrolls itself
+    );
+  }
 }
