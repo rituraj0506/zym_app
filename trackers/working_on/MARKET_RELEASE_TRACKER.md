@@ -159,7 +159,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - **Tests:** contrast of each text colour on its ground; every shared part with long text, at large phone text (1.3x) and on a narrow phone (320 wide); a waiting button can't be pressed twice; "Try again" calls back; the full existing suite. Before / after screenshots of the existing owner screens to find text cut off by the new font.
   - **Not in this step:** dark mode, new screens, backend, app icon.
   - **Rollback:** revert the app commit; no data or backend change.
-- [ ] **4.3 Owner screens** moved to it, 4–5 at a time, with before / after screenshots.
+- [x] **4.3 Owner screens** moved to it, 4–5 at a time, with before / after screenshots.
   - **Groups:** (1) owner home with the bottom bar, Members, Attendance (today and past day), Renewals, Payments; (2) Add member, member profile, import, share logins, renew, remove; (3) Plans, Add / Edit plan, gym details, edit and create gym; (4) Profile, change password, help, Send notice, gym QR, and the login, first password, paused and splash screens. Each group is planned, built and pushed on its own.
   - [x] **Group 1**
     - **Owner home:** gym name with the date above it; main card with the big "Inside the gym now", check-ins and money collected today beside it; four number tiles (active, this month, ending in orange, expired in red); Add member as the main action, then Plans and Send notice; Plans ending soon and Recent check-ins as list rows. "Add plan" leaves the home screen (it is on Plans). The profile picture stays top right; the bell of the picture is left out, as owners have no inbox.
@@ -207,6 +207,31 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
   - "Plan ends in 5 days" card with "Message gym" on WhatsApp;
   - payment history and receipts (`MEMBER_PAYMENT_HISTORY_TRACKER.md`);
   - "Workout" and "Diet" hidden until they exist.
+  - **Plan (29 Dec 2026), in three parts, each built, tested and approved on its own; the backend goes live first:**
+  - [x] **Part 1: Backend** (new answers only; the app in use now keeps working)
+    - **Visits:** `/member-dashboard/summary` also gives all visits, this week's visits, the weekly goal, weeks in a row, the last milestone and the gym's phone number (the owner's mobile, which every receipt already prints).
+    - **Weekly goal:** `PUT /member-dashboard/weekly-goal` (1 to 7), kept with the membership together with the week it counts from. A new goal counts from this week, so past weeks don't change. 3 until the member chooses.
+    - **Weeks in a row:** Monday to Sunday (IST), weeks in which the goal was reached. The running week adds when its goal is reached and never breaks the row before it is over. Weeks, not days: a rest day should not break it.
+    - **Calendar:** `GET /member-dashboard/attendance?month=YYYY-MM`: the days of one month with check-in and check-out time.
+    - **After a scan:** the check-in answer says how many visits it makes. If that count fails, the check-in still counts.
+    - **Payments:** `GET /payment/my` and `GET /payment/my/receipt-pdf/:paymentId`: only payments of the member's current gym. The PDF is the owner's receipt, from the same code.
+    - **Found while planning:** `/members/my-profile` sends the full Aadhaar number, and the app keeps it on the phone without showing it: no longer sent.
+    - **Not changed:** the scan rules, check-out, reports, who may log in. No migration.
+    - **Tests:** weeks at Sunday / Monday midnight IST, a goal raised and lowered, a new member, an imported member (visits start at 0), no visit at all; another member's and another gym's payment, receipt and calendar are refused; a member of two gyms gets the numbers of the current one; an owner is refused; wrong month and goal.
+  - [ ] **Part 2: Home, scan result, calendar, goal**
+    - **Home,** top to bottom: greeting, gym and bell; one card with scan and today's status (not in yet, in since, done for today); this week "2 of 3 visits" with weeks in a row; plan card with days left; this month as a small calendar that opens the full one; milestones.
+    - **"Plan ends in 5 days"** (from 7 days before, and after the end) with "Message gym", which opens WhatsApp to the gym with a ready text.
+    - **After check-in:** "Visit 25" with a badge and a short animation at 10, 25, 50 and 100; otherwise the result as today. The voice stays as it is.
+    - **Removed:** "Absent" and "Punctuality" (rest days counted as absent), "Workout" and "Diet" (don't exist yet), "Gym Reception" (it only showed the opening hours; they move to the profile).
+    - **Found while planning:** the bell stops updating after Profile was opened, and Home loads again on every change of tab: both tabs stay alive. Checked out is not shown on Home today.
+  - [ ] **Part 3: Profile, payments, notifications, choose gym, bottom bar**
+    - **Profile:** name and gym, membership (plan, from, until, days left), gym (address, hours, Message gym), Payments, scan voice, Change gym, Change password, log out with the same question as the owner.
+    - **Payments:** date, plan, amount, mode, valid until; "Share receipt". None yet: says that payments made before the app are not listed.
+    - **Notifications, choose gym, bottom bar, "close the app" question:** same content on the shared parts.
+    - **After it:** colours and gradients of the old look are removed from the code; screenshots of all screens for approval.
+  - **App tests (parts 2 and 3):** every page at 320 wide with 1.3x text and at 390, before / after screenshots, an answer of the old server (new fields missing) still shows Home, nothing of the last gym is left after changing gym, nothing left after logout.
+  - **Rollback:** revert the app commit; the backend's new answers can stay.
+  - **Decided (29 Dec 2026):** weeks in a row, not days; "Message gym" uses the owner's mobile.
 - **Later release:** automatic reminders (expiry, "we miss you"), weight progress, workout and diet plans, referrals, leaderboard.
   Signed:
 
@@ -400,3 +425,11 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** `account_payload_test.dart` 8, passed on the old pages first; what is sent is the same. `account_screens_look_test.dart` 59: fifteen states at 320 wide with 1.3x text, also with the keyboard open, and at 390; a notice is asked about first, Go back sends nothing, a double tap sends once; the buttons named in Help exist in the app. App 670 pass, only the old template counter test fails. Analyzer: 13, was 20.
   - **Changed on purpose in old tests:** "Retry" to "Try again", "GYM" / "ACCOUNT" / "HELP" to "Gym" / "Account" / "Help", "Renew via WhatsApp" to "Renew on WhatsApp", the text of an ended subscription, the text for two different passwords.
   - **Not checked:** a real phone, an Android build.
+- 29 Dec 2026: 4.3 group 4 pushed (app `3c87b8a`): 4.3 is complete. 4.4 planned in three parts, no code.
+- 29 Dec 2026: Step 4.4, part 1 (backend) built as planned.
+  - **Backend:** new `utils/visits.js` (weeks, goal, milestones) and `middleware/memberOnly.js`; two new routes in `memberDashboardRoutes.js`, two in `paymentRoutes.js`. The code of the receipt PDF moved into one function, used by owner and member. One new field, `weeklyGoals`, on the membership; no migration.
+  - **Decided while building:** Home also gets this month's visit days and the server's day, so it needs no second request for the small calendar. The calendar says when a check-out was made by the server at night, so the app doesn't show it as the time the member left.
+  - **Tests:** `memberVisits.test.js` 23, and the four new routes in the gym separation table. Suite: 606 tests, all pass.
+  - **Changed on purpose in an old test:** a check-in makes one database query more (the count for the badge, answered from an index).
+  - **Not checked:** the live server.
+- 29 Dec 2026: 4.4 part 1 pushed (backend `758a7ac`), with the "UNISEX FITNESS GYM & HEALTH CENTER" line removed from every receipt (owner's decision).
