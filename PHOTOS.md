@@ -38,10 +38,10 @@ The members list only shows a 44 px circle.
    - `owner/features/member/presentation/pages/add_member_page.dart`
      (the picker, `pickImage`, the existing-photo variables, the imports);
    - `owner/features/member/presentation/cubit/member_cubit.dart` (sending the file);
-   - `owner/features/profile/presentation/pages/create_gym_profile_page.dart` (the upload circle,
-     `pickImage`, the imports). Remove the plain `CircleAvatar` put in place of the upload circle.
-   - `update_gym_profile_page.dart` (Edit gym) was rebuilt: only `pickImage` and the import are kept
-     (commented). Add a photo control at the top of the form and pass `selectedImage` (it already is).
+   - `owner/features/profile/presentation/pages/update_gym_profile_page.dart` (Edit gym): only
+     `pickImage` and the import are kept (commented). Create gym and Edit gym share the form in
+     `profile/presentation/widgets/gym_form.dart`: add a photo control at its top, and pass
+     `selectedImage` (both pages already send it).
    - `owner/features/profile/presentation/cubit/gym_profile_cubit.dart` (sending the file).
 6. `owner/features/profile/presentation/pages/gym_details_page.dart` was rebuilt without photos
    (it shows the gym initials). Add the gym photo to its top card if you want it there.

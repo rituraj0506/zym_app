@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/create_gym_profile_page.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/update_gym_profile_page.dart';
-import 'package:zymmanagement/theme/app_colors.dart';
 
+import '../../../../../widgets/ui.dart';
 import '../../../../models/gym_profile_response.dart';
 import '../cubit/gym_profile_cubit.dart';
 import '../cubit/gym_profile_state.dart';
@@ -56,8 +55,9 @@ class _GymDetailsPageState extends State<GymDetailsPage> {
   Widget build(BuildContext context) {
     return BlocConsumer<GymProfileCubit, GymProfileState>(
       listener: (context, state) {
-        if (state is GymProfileDataSuccess)
+        if (state is GymProfileDataSuccess) {
           setState(() => _gym = state.profile.data);
+        }
       },
       builder: (context, state) {
         final gym = _gym;
@@ -68,57 +68,35 @@ class _GymDetailsPageState extends State<GymDetailsPage> {
           body = _details(gym!);
         } else if (state is GymProfileError &&
             !state.message.toLowerCase().contains('not found')) {
-          body = _message(
-            icon: Icons.cloud_off_rounded,
-            title: 'Could not load gym details',
-            text: 'Check your internet and try again.',
-            action: 'Retry',
-            onAction: _reload,
-          );
+          body = ErrorView('Check your internet and try again.',
+              title: 'Could not load gym details', onRetry: _reload);
         } else if (state is GymProfileDataSuccess ||
             (state is GymProfileError &&
                 state.message.toLowerCase().contains('not found'))) {
-          body = _message(
+          body = EmptyView(
             icon: Icons.storefront_rounded,
             title: 'Set up your gym',
-            text:
-                'Add your gym name, address and hours to start adding members and plans.',
+            text: 'Add your gym name, address and hours to start adding members and plans.',
             action: 'Set up gym',
-            onAction: _setUp,
+            onAction: () {
+              _setUp();
+            },
           );
         } else {
-          body = _loading();
+          body = const LoadingList(first: 100, rows: 3, rowHeight: 150, top: AppGap.s);
         }
 
         return Scaffold(
-          backgroundColor: AppColors.background,
           appBar: AppBar(
-            backgroundColor: AppColors.background,
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            titleSpacing: Navigator.of(context).canPop() ? 0 : 18,
-            title: const Text(
-              'Gym details',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            title: const Text('Gym details'),
             actions: [
               if (hasGym)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: AppGap.s),
                   child: TextButton.icon(
                     onPressed: _edit,
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text(
-                      'Edit',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                    ),
+                    label: const Text('Edit'),
                   ),
                 ),
             ],
@@ -157,323 +135,73 @@ class _GymDetailsPageState extends State<GymDetailsPage> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
+      padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, 32),
       children: [
-        _Panel(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  height: 56,
-                  width: 56,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: Text(
-                      _initials(gym.gymName ?? ''),
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 19,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        clean(gym.gymName),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      if (addressLine.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          addressLine,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                      if (hours.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.schedule_rounded,
-                              size: 15,
-                              color: Color(0xFF16A34A),
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                hours,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (description.isNotEmpty) ...[
-          _sectionLabel('About'),
-          _Panel(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                description,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.45,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-          ),
-        ],
-        _sectionLabel('Address'),
-        _Panel(
-          child: Column(
-            children: _rows([
-              ('Street', clean(gym.address)),
-              ('City', clean(gym.city)),
-              ('State', clean(gym.state)),
-              ('Pincode', clean(gym.pincode)),
-            ]),
-          ),
-        ),
-        _sectionLabel('Opening hours'),
-        _Panel(
-          child: Column(children: _rows([('Opens', open), ('Closes', close)])),
-        ),
-        _sectionLabel('Owner'),
-        _Panel(
-          child: Column(
-            children: _rows([
-              ('Name', clean(gym.owner?.name)),
-              ('Email', clean(gym.owner?.email)),
-              ('Mobile', clean(gym.owner?.mobNo)),
-            ]),
-          ),
-        ),
-        if (gym.createdAt != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 18),
-            child: Text(
-              'On GymFlow since ${DateFormat('d MMMM yyyy').format(gym.createdAt!.toLocal())}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// Label / value rows; an empty value says "Not added".
-  List<Widget> _rows(List<(String, String)> rows) {
-    return [
-      for (var i = 0; i < rows.length; i++) ...[
-        if (i > 0)
-          const Divider(height: 1, indent: 16, color: AppColors.divider),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        AppCard(
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 92,
-                child: Text(
-                  rows[i].$1,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
+              InitialsAvatar(gym.gymName ?? '', size: 64),
+              const SizedBox(width: AppGap.l),
               Expanded(
-                child: Text(
-                  rows[i].$2.isEmpty ? 'Not added' : rows[i].$2,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: rows[i].$2.isEmpty
-                        ? FontWeight.w400
-                        : FontWeight.w500,
-                    color: rows[i].$2.isEmpty
-                        ? AppColors.hint
-                        : AppColors.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                        header: true, child: Text(clean(gym.gymName), style: AppText.title)),
+                    if (addressLine.isNotEmpty)
+                      Text(addressLine,
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.detail),
+                    if (hours.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      StatusLabel(hours, Status.neutral, icon: Icons.schedule_rounded),
+                    ],
+                  ],
                 ),
               ),
             ],
           ),
         ),
-      ],
-    ];
-  }
-
-  Widget _sectionLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
-      child: Text(
-        text.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: .6,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------- states
-
-  Widget _loading() {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
-      children: [
-        for (final h in [88.0, 150.0, 100.0, 140.0])
+        if (description.isNotEmpty) ...[
+          const SizedBox(height: AppGap.s),
+          const SectionTitle('About'),
+          AppCard(child: Text(description, style: AppText.body)),
+        ],
+        const SizedBox(height: AppGap.s),
+        const SectionTitle('Address'),
+        _rows([
+          ('Street', clean(gym.address)),
+          ('City', clean(gym.city)),
+          ('State', clean(gym.state)),
+          ('Pincode', clean(gym.pincode)),
+        ]),
+        const SizedBox(height: AppGap.s),
+        const SectionTitle('Opening hours'),
+        _rows([('Opens', open), ('Closes', close)]),
+        const SizedBox(height: AppGap.s),
+        const SectionTitle('Owner'),
+        _rows([
+          ('Name', clean(gym.owner?.name)),
+          ('Email', clean(gym.owner?.email)),
+          ('Mobile', clean(gym.owner?.mobNo)),
+        ]),
+        if (gym.createdAt != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Shimmer.fromColors(
-              baseColor: const Color(0xFFE9EAF0),
-              highlightColor: const Color(0xFFF6F7FA),
-              child: Container(
-                height: h,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
+            padding: const EdgeInsets.only(top: AppGap.page),
+            child: Text(
+              'On GymFlow since ${DateFormat('d MMMM yyyy').format(gym.createdAt!.toLocal())}',
+              textAlign: TextAlign.center,
+              style: AppText.detail,
             ),
           ),
       ],
     );
   }
 
-  Widget _message({
-    required IconData icon,
-    required String title,
-    required String text,
-    required String action,
-    required VoidCallback onAction,
-  }) {
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(
-          height: c.maxHeight,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(32, 0, 32, 60),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    height: 64,
-                    width: 64,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primaryLight,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: AppColors.primary, size: 30),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: onAction,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      action,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Panel extends StatelessWidget {
-  final Widget child;
-  const _Panel({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border.withValues(alpha: .7)),
-      ),
-      child: child,
-    );
-  }
-}
-
-String _initials(String text) {
-  final parts = text
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) {
-    final s = parts.first;
-    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+  /// An empty value says "Not added".
+  Widget _rows(List<(String, String)> rows) => DetailCard([
+        for (final (label, value) in rows)
+          value.isEmpty
+              ? DetailRow(label, 'Not added', color: AppColors.hint)
+              : DetailRow(label, value),
+      ]);
 }

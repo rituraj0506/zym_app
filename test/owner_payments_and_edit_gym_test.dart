@@ -10,6 +10,7 @@ import 'package:zymmanagement/owner/features/fee/presentation/pages/transaction_
 import 'package:zymmanagement/owner/features/profile/presentation/cubit/gym_profile_cubit.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/cubit/gym_profile_state.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/update_gym_profile_page.dart';
+import 'package:zymmanagement/owner/features/profile/presentation/widgets/gym_form.dart';
 import 'package:zymmanagement/owner/models/monthly_colllection_response.dart';
 import 'package:zymmanagement/owner/models/today_collection_response.dart';
 import 'package:zymmanagement/owner/models/transaction_history_response.dart';

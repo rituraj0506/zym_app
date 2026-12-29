@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'app_card.dart';
+import 'app_info.dart';
 
 /// Short message at the bottom: something was done, it [failed], or it is being
 /// done now ([working]).
@@ -30,12 +32,13 @@ void showAppMessage(BuildContext context, String text,
 }
 
 /// Asks before doing something. True only when [yes] is pressed; closing the
-/// dialog in any other way is a no.
+/// dialog in any other way is a no. [warning] stands out above the text.
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
   required String text,
   required String yes,
+  String? warning,
   String no = 'Cancel',
   bool danger = false,
 }) async {
@@ -44,7 +47,16 @@ Future<bool> confirmDialog(
     builder: (ctx) => AlertDialog(
       scrollable: true,
       title: Text(title),
-      content: Text(text),
+      content: warning == null
+          ? Text(text)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppNote(warning, status: Status.bad, icon: Icons.warning_amber_rounded),
+                const SizedBox(height: AppGap.m),
+                Text(text),
+              ],
+            ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(no)),
         FilledButton(

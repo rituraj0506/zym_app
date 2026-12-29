@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:zymmanagement/owner/features/home/presentation/cubit/owner_dashboard_cubit.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/cubit/gym_profile_cubit.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/cubit/gym_profile_state.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/change_password_page.dart';
+import 'package:zymmanagement/owner/features/profile/presentation/pages/create_gym_profile_page.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/gym_details_page.dart';
 import 'package:zymmanagement/owner/features/profile/presentation/pages/update_gym_profile_page.dart';
 import 'package:zymmanagement/owner/models/gym_profile_response.dart';
@@ -44,6 +46,18 @@ Widget editGymApp(GymProfileCubit cubit) => MaterialApp(
       home: BlocProvider<GymProfileCubit>.value(value: cubit, child: const UpdateGymProfilePage()),
     );
 
+Widget createGymApp([GymProfileCubit? cubit, Widget home = const CreateGymProfilePage()]) => MultiBlocProvider(
+      providers: [
+        BlocProvider<GymProfileCubit>.value(value: cubit ?? GymProfileCubit()),
+        BlocProvider<OwnerDashboardCubit>(create: (_) => OwnerDashboardCubit()),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        home: home,
+      ),
+    );
+
 Widget changePasswordApp() => MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
@@ -56,6 +70,8 @@ void main() {
   final cases = <(String, Widget Function())>[
     ('gym_details', () => gymDetailsApp(FakeGymProfileCubit(GymProfileDataSuccess(fullGym())))),
     ('change_password', changePasswordApp),
+    ('create_gym', createGymApp),
+    ('gym_none', () => gymDetailsApp(FakeGymProfileCubit(GymProfileError('Gym profile not found')))),
     ('edit_gym', () => editGymApp(FakeGymProfileCubit(GymProfileDataSuccess(fullGym())))),
   ];
   for (final (name, make) in cases) {

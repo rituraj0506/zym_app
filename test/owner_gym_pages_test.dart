@@ -53,8 +53,8 @@ void main() {
 
     testWidgets('an empty field says "Not added"; no About without a description', (t) async {
       await pumpGym(t, GymProfileDataSuccess(fullGym(description: '')));
-      expect(find.text('ABOUT'), findsNothing);
-      expect(find.text('ADDRESS'), findsOneWidget);
+      expect(find.text('About'), findsNothing);
+      expect(find.text('Address'), findsOneWidget);
     });
 
     testWidgets('no gym yet: set up', (t) async {
@@ -63,11 +63,11 @@ void main() {
       expect(find.text('Edit'), findsNothing);
     });
 
-    testWidgets('load error: Retry reloads', (t) async {
+    testWidgets('load error: Try again reloads', (t) async {
       final cubit = await pumpGym(t, GymProfileError('No internet connection'));
       expect(find.text('Could not load gym details'), findsOneWidget);
       final before = cubit.loads;
-      await t.tap(find.text('Retry'));
+      await t.tap(find.text('Try again'));
       await t.pump();
       expect(cubit.loads, before + 1);
     });

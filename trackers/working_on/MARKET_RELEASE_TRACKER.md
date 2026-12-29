@@ -179,6 +179,15 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
     - **Not changed:** what is sent to the server, the checks, who may change a plan, import rules, WhatsApp texts, the backend.
     - **Tests:** the existing tests of these screens keep passing (texts changed on purpose are listed); new: what Add and Edit send stays the same for a new member, an existing member and an edit, written against the old form first; each screen at 320 wide with 1.3x text and with the keyboard open; Aadhaar masked; the remove text. Before / after screenshots: there are none yet for five of these screens, so they are taken before the change.
     - **Rollback:** revert the app commit.
+  - [x] **Group 3: Plans, Add / Edit plan, gym details, edit gym, create gym**
+    - **Plans:** same list on the shared parts: name, price, price per month, active members; Edit and "Stop offering" as now; stopped plans under "Not offered" with "Offer again". "Add plan" stays in view at the bottom. Stopping the only plan still warns in red.
+    - **Add / Edit plan:** the four lengths as choices, a length in use says "Added"; price, description, the summary and the question before saving stay. An error shows above the button, not over it.
+    - **Gym details:** initials, name, address and hours on top, then About, Address, Opening hours, Owner as detail cards; "Edit" at the top.
+    - **Edit gym and Create gym become one form** in three cards (gym, address, opening hours), with the button always in view. Today Create gym is an older, separate page.
+    - **Create gym, found while planning:** it says "Tap image to upload your gym profile picture", but photos are off and nothing can be tapped: removed. It takes any pincode, while Edit gym wants 6 digits: Create will want 6 digits too. A missing time says so at its field.
+    - **Not changed:** the plan lengths and rules, what a new price means, one gym per owner, which gym fields are needed, the backend.
+    - **Tests:** what Create plan, Edit plan, Create gym and Edit gym send is written against the old pages first and must stay the same, except two things in Create gym: spaces around a text are cut off and the time is written as in Edit gym ("05:30 AM", today "5:30 AM"). Existing tests keep passing (changed texts listed); each page at 320 wide with 1.3x text and with the keyboard open. Before / after screenshots; Create gym has none yet, so it is taken before the change.
+    - **Rollback:** revert the app commit.
 - [ ] **4.4 Member screens** rebuilt with the engagement features:
   - streak and "X days this month", with a weekly goal the member sets;
   - attendance calendar;
@@ -364,4 +373,11 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Address removed** from Add member (owner's decision, 29 Dec 2026): what was typed there was never sent or saved, and the server has no field for it.
   - **Tests:** `member_form_payload_test.dart` 5, passed on the old form first and then unchanged on the new one (only how the test taps changed); `member_screens_look_test.dart` 45: ten states at 320 wide with 1.3x text, also with the keyboard open, and at 390; Aadhaar masked; remove text; messages. App 564 pass, only the old template counter test fails. Analyzer: nothing new.
   - **Changed on purpose in old tests:** "Save Member" / "Update Member" to "Save member" / "Save changes", "Payment Mode" to "Paid by", "Current Plan" to "Current plan", "Select Expiry Date" to "Select end date", the switch to "Already a member".
+  - **Not checked:** a real phone, an Android build.
+- 29 Dec 2026: 4.3 group 2 pushed (app `66e7b0e`), with the address field removed. Group 3 planned, no code.
+- 29 Dec 2026: Step 4.3, group 3 built as planned: Plans, Add / Edit plan, gym details, edit gym, create gym.
+  - **App:** Create gym and Edit gym share `profile/presentation/widgets/gym_form.dart`. New shared parts: a field that opens a choice (date, time), a locked field, "first mistake into view" for every form, a red warning in the question dialog.
+  - **Decided while building:** Create gym is called "Set up your gym", as the button that opens it. Going back from it with something typed asks first, as Edit gym did. If the owner has a gym already, it says so and goes back.
+  - **Tests:** `plan_and_gym_payload_test.dart` 4, passed on the old pages first; then only the opening time of Create gym changed ("5:30 AM" to "05:30 AM"), as planned. `plan_and_gym_screens_look_test.dart` 35: ten states at 320 wide with 1.3x text, also with the keyboard open, and at 390; Create gym's checks, no second gym. App 603 pass, only the old template counter test fails. Analyzer: 20, was 25.
+  - **Changed on purpose in old tests:** "Retry" to "Try again" (2), "ABOUT" / "ADDRESS" to "About" / "Address".
   - **Not checked:** a real phone, an Android build.

@@ -161,27 +161,13 @@ class _AddMemberPageState extends State<AddMemberPage> {
     });
   }
 
-  /// Shows the first field with a mistake; it may be far up, or in the closed part.
-  bool _valid() {
-    final wrong = formKey.currentState!.validateGranularly();
-    if (wrong.isEmpty) return true;
-    if (_emailMistake(emailController.text) != null) setState(() => _moreOpen = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      double top(FormFieldState f) =>
-          (f.context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy;
-      final first = wrong.where((f) => f.mounted).fold<FormFieldState?>(
-          null, (a, b) => a == null || top(b) < top(a) ? b : a);
-      if (first == null) return;
-      Scrollable.ensureVisible(first.context,
-          alignment: 0.3, duration: const Duration(milliseconds: 250));
-    });
-    return false;
-  }
-
   void _submit() {
     FocusScope.of(context).unfocus();
-    if (!_valid()) return;
+    if (!validateAndShow(formKey)) {
+      // The email may be in the closed part.
+      if (_emailMistake(emailController.text) != null) setState(() => _moreOpen = true);
+      return;
+    }
     final cubit = context.read<MemberCubit>();
 
     if (isEdit) {
@@ -481,16 +467,10 @@ class _AddMemberPageState extends State<AddMemberPage> {
   Widget _planField(PlanState state) {
     final label = isExistingMember ? 'Current plan' : 'Membership plan';
     if (!canEditPlan) {
-      return FieldLabel(
+      return LockedField(
         label,
+        selectedPlanName ?? 'No plan',
         help: 'The plan can be changed for 24 hours after adding. Use Renew after that.',
-        child: InputDecorator(
-          decoration: const InputDecoration(
-            fillColor: AppColors.divider,
-            suffixIcon: Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.textSecondary),
-          ),
-          child: Text(selectedPlanName ?? 'No plan', style: AppText.body),
-        ),
       );
     }
     if (state is PlanDetailsError) {

@@ -157,12 +157,12 @@ void main() {
       expect(find.text('Create a plan'), findsOneWidget);
     });
 
-    testWidgets('load error: Retry', (t) async {
+    testWidgets('load error: Try again', (t) async {
       final cubit = FakePlans(const [], loadError: 'No internet connection');
       await pumpList(t, cubit);
       expect(find.text('Could not load plans'), findsOneWidget);
       final before = cubit.loads;
-      await t.tap(find.text('Retry'));
+      await t.tap(find.text('Try again'));
       await t.pump();
       expect(cubit.loads, before + 1);
     });
