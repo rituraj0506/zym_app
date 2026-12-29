@@ -89,18 +89,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         body: screens[selectedIndex],
 
-        floatingActionButton: SizedBox.square(
-          dimension: 64,
-          child: FloatingActionButton(
-            tooltip: 'Attendance QR',
-            onPressed: openGymQr,
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            elevation: 2,
-            shape: const CircleBorder(),
-            child: const Icon(Icons.qr_code_2_rounded, size: 32),
-          ),
-        ),
+        floatingActionButton: BarButton(
+            tooltip: 'Attendance QR', icon: Icons.qr_code_2_rounded, onPressed: openGymQr),
 
         floatingActionButtonLocation:
         FloatingActionButtonLocation.centerDocked,

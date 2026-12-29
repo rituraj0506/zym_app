@@ -370,7 +370,7 @@ void main() {
       expect(FCMService.onNotificationReceived, isNotNull); // the bell goes on
 
       s.calls.clear();
-      await t.tap(find.byIcon(Icons.home_rounded));
+      await t.tap(find.byIcon(Icons.home_outlined));
       await t.pumpAndSettle();
       expect(at(), before);
       expect(s.calls, contains('GET /member-dashboard/summary'));

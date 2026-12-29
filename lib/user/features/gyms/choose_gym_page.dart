@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../network/app_error.dart';
-import '../../../theme/app_colors.dart';
+import '../../../widgets/ui.dart';
 import '../../api_service/my_gyms_api_service.dart';
 import '../../model/my_gym.dart';
 import 'member_screens.dart';
@@ -27,6 +27,7 @@ class _ChooseGymPageState extends State<ChooseGymPage> {
   }
 
   Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
     try {
       final gyms = await MyGymsApiService.list();
       if (mounted) setState(() => _gyms = gyms);
@@ -49,7 +50,7 @@ class _ChooseGymPageState extends State<ChooseGymPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _opening = null);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+      showAppMessage(context, errorText(e), failed: true);
     }
   }
 
@@ -62,87 +63,54 @@ class _ChooseGymPageState extends State<ChooseGymPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.background,
         appBar: AppBar(title: const Text('Choose your gym')),
         body: SafeArea(
           child: Center(
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: _body()),
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: _body()),
           ),
         ),
       );
 
   Widget _body() {
-    if (_error != null) {
-      return Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () {
-                setState(() => _error = null);
-                _load();
-              },
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      );
-    }
     final gyms = _gyms;
-    if (gyms == null) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return ErrorView(_error!, title: "Couldn't load your gyms", onRetry: _load);
+    }
+    if (gyms == null) return const LoadingList(rows: 3, rowHeight: 90, top: AppGap.s);
     return ListView(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, AppGap.xl),
       children: [
-        const Text(
-          'You are a member of more than one gym. You can change this later in Profile.',
-          style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 16),
-        for (final g in gyms) _tile(g),
+        const Text('You are a member of more than one gym. You can change this later in Profile.',
+            style: AppText.detail),
+        const SizedBox(height: AppGap.l),
+        for (final g in gyms)
+          Padding(padding: const EdgeInsets.only(bottom: AppGap.m), child: _card(g)),
       ],
     );
   }
 
-  Widget _tile(MyGym g) {
+  Widget _card(MyGym g) {
     final can = _canOpen(g);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: can ? AppColors.card : AppColors.background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: g.current ? AppColors.primary : AppColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          enabled: can && _opening == null,
-          onTap: () => _open(g),
-          leading: Icon(Icons.fitness_center_rounded, color: can ? AppColors.primary : AppColors.hint),
-          title: Text(
-            g.name,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: can ? AppColors.textPrimary : AppColors.textSecondary,
-            ),
-          ),
-          subtitle: Text(
-            [if (g.address.isNotEmpty) g.address, _status(g)].join('\n'),
-            style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondary),
-          ),
-          trailing: _opening == g.memberId
-              ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : g.current
-                  ? const Text('Open now',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryDark))
-                  : can
-                      ? const Icon(Icons.chevron_right_rounded, color: AppColors.hint)
-                      : null,
-        ),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: can && _opening == null ? () => _open(g) : null,
+      child: AppListRow(
+        leading: Icon(Icons.storefront_outlined,
+            size: 24, color: can ? AppColors.primary : AppColors.hint),
+        title: g.name,
+        detail: g.address.isEmpty ? null : g.address,
+        below: Text(_status(g),
+            style: AppText.detail
+                .copyWith(color: g.running ? AppColors.success : AppColors.textSecondary)),
+        trailing: _opening == g.memberId
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
+            : g.current
+                ? const StatusLabel('Open now', Status.neutral)
+                : can
+                    ? const Icon(Icons.chevron_right_rounded, color: AppColors.hint)
+                    : null,
       ),
     );
   }

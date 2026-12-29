@@ -10,7 +10,6 @@ class AppColors {
 
   // Grounds
   static const Color background = Color(0xFFFBFAFE);
-  static const Color scaffold = Colors.white;
   static const Color card = Colors.white;
   static const Color inputFill = background;
 
@@ -36,14 +35,4 @@ class AppColors {
   // Lines
   static const Color border = Color(0xFFE9E6F2);
   static const Color divider = Color(0xFFF1EFF7);
-
-  static const Color black = Colors.black;
-  static const Color shadow = Color(0x14000000);
-  static const Color premiumShadow = Color(0x1A6A3DE8);
-  static const Color redBg = errorBg;
-
-  // The design has no gradients. Both ends are the same until the last screens
-  // that draw one are moved (steps 4.3 and 4.4).
-  static const Color gradientStart = primary;
-  static const Color gradientEnd = primary;
 }

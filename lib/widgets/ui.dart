@@ -3,6 +3,7 @@ library;
 
 export '../theme/app_colors.dart';
 export '../theme/app_text.dart';
+export 'app_bottom_bar.dart';
 export 'app_button.dart';
 export 'app_card.dart';
 export 'app_form.dart';

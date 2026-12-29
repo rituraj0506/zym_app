@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../widgets/ui.dart';
 import '../../scan_voice.dart';
 
 /// "Voice on scan" row in the member's Profile.
@@ -23,37 +24,18 @@ class _ScanVoiceSwitchState extends State<ScanVoiceSwitch> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      child: SwitchListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-        secondary: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFEDE9FE),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Icon(Icons.volume_up_rounded, color: Color(0xFF6C63FF), size: 22),
-        ),
-        title: const Text(
-          "Voice on scan",
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-        ),
-        subtitle: const Text(
-          "Says your name when you check in or out",
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-        ),
-        value: _on,
-        onChanged: (on) {
-          setState(() => _on = on);
-          ScanVoice.setOn(on);
-        },
-      ),
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppGap.l, vertical: AppGap.xs),
+      horizontalTitleGap: AppGap.m,
+      secondary: const Icon(Icons.volume_up_outlined, size: 24, color: AppColors.primary),
+      title: const Text('Voice on scan', style: AppText.bodyBold),
+      subtitle:
+          const Text('Says your name when you check in or out', style: AppText.detail),
+      value: _on,
+      onChanged: (on) {
+        setState(() => _on = on);
+        ScanVoice.setOn(on);
+      },
     );
   }
 }

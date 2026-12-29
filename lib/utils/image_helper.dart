@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:zymmanagement/theme/app_colors.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image/image.dart' as img;
@@ -58,12 +59,12 @@ class ImageHelper {
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xff6C63FF).withValues(alpha: 0.1),
+                    color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
                     Icons.photo_library_outlined,
-                    color: Color(0xff6C63FF),
+                    color: AppColors.primary,
                   ),
                 ),
                 title: const Text(
@@ -77,12 +78,12 @@ class ImageHelper {
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xff10B981).withValues(alpha: 0.1),
+                    color: AppColors.success.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
                     Icons.camera_alt_outlined,
-                    color: Color(0xff10B981),
+                    color: AppColors.success,
                   ),
                 ),
                 title: const Text(
@@ -126,7 +127,7 @@ class ImageHelper {
           uiSettings: [
             AndroidUiSettings(
               toolbarTitle: cropTitle,
-              toolbarColor: const Color(0xff6C63FF),
+              toolbarColor: AppColors.primary,
               toolbarWidgetColor: Colors.white,
               initAspectRatio: CropAspectRatioPreset.square,
               lockAspectRatio: false,

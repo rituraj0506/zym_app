@@ -32,7 +32,6 @@ class MemberData {
   final String? owner;
   final GymModel? gym;
   final int? age;
-  final String? aadhaarNo;
   final String? profilePhoto;
   final PlanModel? plan;
   final String? expiryDate;
@@ -55,7 +54,6 @@ class MemberData {
     this.owner,
     this.gym,
     this.age,
-    this.aadhaarNo,
     this.profilePhoto,
     this.plan,
     this.expiryDate,
@@ -87,8 +85,6 @@ class MemberData {
           : null,
 
       age: json["age"],
-
-      aadhaarNo: json["aadhaarNo"],
 
       profilePhoto: json["profilePhoto"],
 
@@ -129,8 +125,6 @@ class MemberData {
       "gym": gym?.toJson(),
 
       "age": age,
-
-      "aadhaarNo": aadhaarNo,
 
       "profilePhoto": profilePhoto,
 
@@ -198,8 +192,18 @@ class GymModel {
   final String? gymName;
   final String? gymImage;
   final String? address;
+  final String? city;
+  final String? state;
+  final String? pincode;
+  final String? openingTime;
+  final String? closingTime;
 
   GymModel({
+    this.city,
+    this.state,
+    this.pincode,
+    this.openingTime,
+    this.closingTime,
     this.id,
     this.gymName,
     this.gymImage,
@@ -209,6 +213,11 @@ class GymModel {
   factory GymModel.fromJson(
       Map<String, dynamic> json) {
     return GymModel(
+      city: json["city"]?.toString(),
+      state: json["state"]?.toString(),
+      pincode: json["pincode"]?.toString(),
+      openingTime: json["openingTime"]?.toString(),
+      closingTime: json["closingTime"]?.toString(),
       id: json["_id"],
       gymName: json["gymName"],
       gymImage: json["gymImage"],
@@ -220,6 +229,11 @@ class GymModel {
     return {
       "_id": id,
       "gymName": gymName,
+      "city": city,
+      "state": state,
+      "pincode": pincode,
+      "openingTime": openingTime,
+      "closingTime": closingTime,
       "gymImage": gymImage,
       "address": address,
     };

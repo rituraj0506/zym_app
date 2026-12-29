@@ -38,6 +38,8 @@ class UserNotificationCubit extends Cubit<UserNotificationState> {
         ),
       );
     } catch (e) {
+      // Messages that are on the screen stay there.
+      if (_notifications.isNotEmpty) return;
       emit(
         UserNotificationError(
           errorText(e),

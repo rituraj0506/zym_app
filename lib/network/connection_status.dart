@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:zymmanagement/theme/app_colors.dart';
 
 /// What the small bar at the top says about the server.
 enum ServerStatus { ok, connecting, unreachable }
@@ -78,7 +79,7 @@ class ConnectionBar extends StatelessWidget {
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xE6111827),
+        color: AppColors.textPrimary.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(

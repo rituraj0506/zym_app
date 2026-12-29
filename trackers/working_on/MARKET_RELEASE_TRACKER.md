@@ -200,7 +200,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
     - **Tests:** what login, first password, Change password, Send notice and the QR settings send is written against the old pages first and must stay the same. New: nothing is sent before the question is answered, Cancel sends nothing, a double tap sends once, New QR asks. Existing tests keep passing (changed texts listed). Each page at 320 wide with 1.3x text, with the keyboard open where there are fields. Before / after screenshots; pages without one get it before the change.
     - **Rollback:** revert the app commit.
     - **Owner's decision (29 Dec 2026):** support details and "Forgot password" come in the last step (5.3). Until then the phone number, the email and "Mon - Sat, 9 AM - 8 PM" stay as they are.
-- [ ] **4.4 Member screens** rebuilt with the engagement features:
+- [x] **4.4 Member screens** rebuilt with the engagement features:
   - streak and "X days this month", with a weekly goal the member sets;
   - attendance calendar;
   - milestones (10 / 25 / 50 / 100 visits) with a small celebration after the scan;
@@ -218,13 +218,13 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
     - **Found while planning:** `/members/my-profile` sends the full Aadhaar number, and the app keeps it on the phone without showing it: no longer sent.
     - **Not changed:** the scan rules, check-out, reports, who may log in. No migration.
     - **Tests:** weeks at Sunday / Monday midnight IST, a goal raised and lowered, a new member, an imported member (visits start at 0), no visit at all; another member's and another gym's payment, receipt and calendar are refused; a member of two gyms gets the numbers of the current one; an owner is refused; wrong month and goal.
-  - [ ] **Part 2: Home, scan result, calendar, goal**
+  - [x] **Part 2: Home, scan result, calendar, goal**
     - **Home,** top to bottom: greeting, gym and bell; one card with scan and today's status (not in yet, in since, done for today); this week "2 of 3 visits" with weeks in a row; plan card with days left; this month as a small calendar that opens the full one; milestones.
     - **"Plan ends in 5 days"** (from 7 days before, and after the end) with "Message gym", which opens WhatsApp to the gym with a ready text.
     - **After check-in:** "Visit 25" with a badge and a short animation at 10, 25, 50 and 100; otherwise the result as today. The voice stays as it is.
     - **Removed:** "Absent" and "Punctuality" (rest days counted as absent), "Workout" and "Diet" (don't exist yet), "Gym Reception" (it only showed the opening hours; they move to the profile).
     - **Found while planning:** the bell stops updating after Profile was opened, and Home loads again on every change of tab: both tabs stay alive. Checked out is not shown on Home today.
-  - [ ] **Part 3: Profile, payments, notifications, choose gym, bottom bar**
+  - [x] **Part 3: Profile, payments, notifications, choose gym, bottom bar**
     - **Profile:** name and gym, membership (plan, from, until, days left), gym (address, hours, Message gym), Payments, scan voice, Change gym, Change password, log out with the same question as the owner.
     - **Payments:** date, plan, amount, mode, valid until; "Share receipt". None yet: says that payments made before the app are not listed.
     - **Notifications, choose gym, bottom bar, "close the app" question:** same content on the shared parts.
@@ -441,3 +441,10 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** new `member_home_look_test.dart` 54: twelve states at 320 wide with 1.3x text and at 390, an older server's answer, nothing left of the last gym. App 723 pass, only the old template counter test fails. Analyzer: 13, nothing new.
   - **Changed on purpose in old tests:** the test of the removed scan button is gone; the scan in `scan_voice_test.dart` moved to `screens/scan_helper.dart`.
   - **Not checked:** a real phone (camera, WhatsApp, the badge's animation), an Android build. Bottom bar, exit question, notifications and profile still have the old layout (part 3).
+- 29 Dec 2026: 4.4 part 2 pushed (app `b3b93a1`).
+- 29 Dec 2026: Step 4.4, part 3 built as planned: member's Profile, Payments with receipts, notifications, choose gym, bottom bar, exit question. 4.4 is built.
+  - **App:** Profile and notifications rewritten; new `my_payments_page.dart`, `my_payments_api_service.dart` and `widgets/app_bottom_bar.dart` (now used by owner and member). The "Receipt ready" sheet uses the shared parts, for the owner too. `user_bottom_navbar.dart` and the old gradients and colours are removed.
+  - **Found while building and corrected:** "Exit" removed the last page instead of closing the app; a member could not log out when Profile didn't load; the date of an older notification was the server's (UTC), a day early for messages sent after midnight in India; a failed refresh replaced the notifications with an error. An Aadhaar number saved on the phone by the old app goes away when Profile next loads.
+  - **Decided while building:** "Last attendance" is no longer on Profile, as Home's calendar shows it.
+  - **Tests:** new `member_account_look_test.dart` 31: nine states at 320 wide with 1.3x text and at 390, logout asks and forgets, Back and Exit, receipt asked for once. App 754 pass, only the old template counter test fails. Analyzer: 13, nothing new.
+  - **Not checked:** a real phone (sharing a receipt, WhatsApp, Exit), an Android build. No gym should get a new build before that.
