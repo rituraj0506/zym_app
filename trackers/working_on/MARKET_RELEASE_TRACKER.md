@@ -188,6 +188,18 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
     - **Not changed:** the plan lengths and rules, what a new price means, one gym per owner, which gym fields are needed, the backend.
     - **Tests:** what Create plan, Edit plan, Create gym and Edit gym send is written against the old pages first and must stay the same, except two things in Create gym: spaces around a text are cut off and the time is written as in Edit gym ("05:30 AM", today "5:30 AM"). Existing tests keep passing (changed texts listed); each page at 320 wide with 1.3x text and with the keyboard open. Before / after screenshots; Create gym has none yet, so it is taken before the change.
     - **Rollback:** revert the app commit.
+  - [x] **Group 4: Profile, Change password, Help, Send notice, Check-in QR, login, first password, paused, splash**
+    - **Profile:** same content on the shared parts: who and which gym, GymFlow subscription with its WhatsApp button, menu, log out. The log out question says "your email and password"; it will say "mobile number or email".
+    - **Change password** (owner and member use the same page) **and first password:** one shared password field with show / hide. A mistake shows at its field; today Change password only shows a message at the bottom. The button stays in view.
+    - **Help:** the page promises "24/7" and "Instant reply" in one place and "Mon - Sat (9:00 AM - 8:00 PM)" in another: only the hours stay. The answers describe old screens (a "PDF Receipt" icon with "tax" details, plans with a typed length, "Joining Date"): rewritten to match the app today. The version is compared with pubspec by a test, so it cannot go out of date.
+    - **Send notice:** called "Send notice" everywhere (today "Announcements" on the page). **Found while planning:** one tap sends to every chosen member at once and cannot be taken back. It will ask first, showing the gym, who gets it, the title and the message. Missing title or message shows at the field. History says "Sent to N phones": the number is the phones it was sent to, not "delivered".
+    - **Check-in QR:** called "Check-in QR" everywhere (today "Self Check-in" on the page). "New QR" warns in red, because printed copies stop working.
+    - **Login:** same two fields; what is missing shows at its field, a wrong login above the button. Nothing about a forgotten password yet: that is 5.3. The sheet for an expired subscription and the paused page share one look and say "GymFlow support", not "Super Admin".
+    - **Splash:** new look. It always waits 2 seconds today; it will wait about 1.
+    - **Not changed:** what is sent to the server, who may log in, how a session ends or an account is paused, who gets a notice, the QR code and location rules, the backend.
+    - **Tests:** what login, first password, Change password, Send notice and the QR settings send is written against the old pages first and must stay the same. New: nothing is sent before the question is answered, Cancel sends nothing, a double tap sends once, New QR asks. Existing tests keep passing (changed texts listed). Each page at 320 wide with 1.3x text, with the keyboard open where there are fields. Before / after screenshots; pages without one get it before the change.
+    - **Rollback:** revert the app commit.
+    - **Owner's decision (29 Dec 2026):** support details and "Forgot password" come in the last step (5.3). Until then the phone number, the email and "Mon - Sat, 9 AM - 8 PM" stay as they are.
 - [ ] **4.4 Member screens** rebuilt with the engagement features:
   - streak and "X days this month", with a weekly goal the member sets;
   - attendance calendar;
@@ -203,7 +215,7 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
 
 - [ ] **5.1** Final app id, release key (kept out of git), version number (X1).
 - [ ] **5.2** New Firebase key kept on the server, old key revoked, old images removed from git (X2).
-- [ ] **5.3** Forgot password (X3).
+- [ ] **5.3** Forgot password (X3), and the support details: the owner sets up a mailbox and says which address to use (now support@gymflow.in in `SupportHelper`), and confirms the support hours. Last step, owner's decision of 29 Dec 2026.
 - [ ] **5.4** Always-on server and a database plan with backups (X5): when about 20 demo gyms are ready to buy (D7). Until then: free server + step 1.3, and a regular database export once real gym data is in it.
 - [ ] **5.5** Privacy policy, account deletion, store forms.
 - [ ] **5.6** Phone checks for everything, including those still open in the other trackers.
@@ -380,4 +392,11 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Decided while building:** Create gym is called "Set up your gym", as the button that opens it. Going back from it with something typed asks first, as Edit gym did. If the owner has a gym already, it says so and goes back.
   - **Tests:** `plan_and_gym_payload_test.dart` 4, passed on the old pages first; then only the opening time of Create gym changed ("5:30 AM" to "05:30 AM"), as planned. `plan_and_gym_screens_look_test.dart` 35: ten states at 320 wide with 1.3x text, also with the keyboard open, and at 390; Create gym's checks, no second gym. App 603 pass, only the old template counter test fails. Analyzer: 20, was 25.
   - **Changed on purpose in old tests:** "Retry" to "Try again" (2), "ABOUT" / "ADDRESS" to "About" / "Address".
+  - **Not checked:** a real phone, an Android build.
+- 29 Dec 2026: 4.3 group 3 pushed (app `bb1c6c2`). Group 4 planned, no code.
+- 29 Dec 2026: Step 4.3, group 4 built as planned, without support details and "Forgot password" (moved to 5.3, owner's decision).
+  - **App:** new shared parts: password field, choice chips, rows in a card, the GymFlow logo with its name (`widgets/brand.dart`). The version shown is in `utils/app_version.dart`; a test fails when it differs from pubspec.
+  - **Found while building:** the history of notices showed the server's time (UTC, 5:30 hours early in India); it now shows the phone's time. The login page said "continue managing your gym" to members too. Change password now says that other phones are logged out.
+  - **Tests:** `account_payload_test.dart` 8, passed on the old pages first; what is sent is the same. `account_screens_look_test.dart` 59: fifteen states at 320 wide with 1.3x text, also with the keyboard open, and at 390; a notice is asked about first, Go back sends nothing, a double tap sends once; the buttons named in Help exist in the app. App 670 pass, only the old template counter test fails. Analyzer: 13, was 20.
+  - **Changed on purpose in old tests:** "Retry" to "Try again", "GYM" / "ACCOUNT" / "HELP" to "Gym" / "Account" / "Help", "Renew via WhatsApp" to "Renew on WhatsApp", the text of an ended subscription, the text for two different passwords.
   - **Not checked:** a real phone, an Android build.

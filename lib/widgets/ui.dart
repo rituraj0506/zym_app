@@ -11,3 +11,4 @@ export 'app_message.dart';
 export 'app_page.dart';
 export 'app_sheet.dart';
 export 'app_states.dart';
+export 'brand.dart';

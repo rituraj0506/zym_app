@@ -108,7 +108,7 @@ void main() {
       await t.enterText(fields.at(2), 'newpass2');
       await t.tap(find.text('Update password'));
       await t.pump();
-      expect(find.text('New password and confirm password do not match'), findsOneWidget);
+      expect(find.text('The two passwords are not the same'), findsOneWidget);
     });
 
     testWidgets('show / hide password', (t) async {

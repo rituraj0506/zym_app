@@ -3,13 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:zymmanagement/owner/features/fee/presentation/pages/transaction_details_page.dart';
 import 'package:zymmanagement/utils/support_helper.dart';
 
 import '../../../../../clear_screens.dart';
 import '../../../../../network/secure_storge.dart';
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../home/presentation/cubit/owner_dashboard_cubit.dart';
 import '../../../home/presentation/cubit/owner_dashboard_state.dart';
 import '../../../selfscan/presentation/pages/gym_attendance_settings_page.dart';
@@ -27,7 +26,7 @@ class SubscriptionStatus {
   final bool endingSoon;
   final String label;
   final String detail;
-  final Color color;
+  final Status status;
 
   const SubscriptionStatus._(
     this.daysLeft,
@@ -35,7 +34,7 @@ class SubscriptionStatus {
     this.endingSoon,
     this.label,
     this.detail,
-    this.color,
+    this.status,
   );
 
   factory SubscriptionStatus.of(DateTime expiry, DateTime now) {
@@ -58,12 +57,12 @@ class SubscriptionStatus {
       label = soon ? 'Ending soon' : 'Active';
       detail = '${days == 1 ? '1 day' : '$days days'} left \u00B7 till $until';
     }
-    final color = expired
-        ? const Color(0xFFDC2626)
+    final status = expired
+        ? Status.bad
         : soon
-        ? const Color(0xFFD97706)
-        : const Color(0xFF16A34A);
-    return SubscriptionStatus._(days, expired, soon, label, detail, color);
+            ? Status.attention
+            : Status.good;
+    return SubscriptionStatus._(days, expired, soon, label, detail, status);
   }
 }
 
@@ -103,29 +102,14 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _confirmLogout() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text(
-          'You will need your email and password to log in again.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-            ),
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: 'Log out?',
+      text: 'You will need your mobile number or email and your password to log in again.',
+      yes: 'Log out',
+      danger: true,
     );
-    if (yes == true && mounted) await logout();
+    if (yes && mounted) await logout();
   }
 
   void _push(Widget page) =>
@@ -187,7 +171,6 @@ class _ProfilePageState extends State<ProfilePage> {
             (state is GymProfileDataSuccess || isNotFound);
 
         return Scaffold(
-          backgroundColor: AppColors.background,
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -198,7 +181,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       context.read<GymProfileCubit>().getGymProfile(),
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 110),
+                    padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.l, AppGap.page, 110),
                     children: [
                       Row(
                         children: [
@@ -208,19 +191,17 @@ class _ProfilePageState extends State<ProfilePage> {
                               onPressed: () => Navigator.pop(context),
                               icon: const Icon(Icons.arrow_back_rounded),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppGap.xs),
                           ],
-                          const Text(
-                            'Profile',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: const Text('Profile', style: AppText.title),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppGap.l),
                       _identityCard(
                         isLoading: isLoading,
                         name: name,
@@ -230,106 +211,84 @@ class _ProfilePageState extends State<ProfilePage> {
                         city: city,
                       ),
                       if (subscriptionExpiry != null) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppGap.m),
                         _subscriptionCard(subscriptionExpiry, gymName),
                       ],
                       if (showError) ...[
-                        const SizedBox(height: 12),
-                        _notice(
-                          icon: Icons.cloud_off_rounded,
-                          color: const Color(0xFFDC2626),
+                        const SizedBox(height: AppGap.m),
+                        AppNote(
+                          'Check your internet and try again.',
                           title: 'Could not load your profile',
-                          text: 'Check your internet and try again.',
-                          action: 'Retry',
-                          onAction: () =>
-                              context.read<GymProfileCubit>().getGymProfile(),
+                          status: Status.bad,
+                          icon: Icons.cloud_off_rounded,
+                          action: AppButton.soft(
+                            'Try again',
+                            onPressed: () =>
+                                context.read<GymProfileCubit>().getGymProfile(),
+                          ),
                         ),
                       ] else if (showSetup) ...[
-                        const SizedBox(height: 12),
-                        _notice(
-                          icon: Icons.storefront_rounded,
-                          color: const Color(0xFFD97706),
+                        const SizedBox(height: AppGap.m),
+                        AppNote(
+                          'Add your gym details to start adding members and plans.',
                           title: 'Set up your gym',
-                          text:
-                              'Add your gym details to start adding members and plans.',
-                          action: 'Set up',
-                          onAction: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CreateGymProfilePage(),
-                              ),
-                            );
-                            if (context.mounted) {
-                              context.read<GymProfileCubit>().getGymProfile();
-                            }
-                          },
+                          status: Status.attention,
+                          icon: Icons.storefront_outlined,
+                          action: AppButton.soft('Set up', onPressed: () {
+                            _setUpGym();
+                          }),
                         ),
                       ],
-                      _sectionLabel('Gym'),
-                      _group([
+                      const SizedBox(height: AppGap.s),
+                      const SectionTitle('Gym'),
+                      RowsCard([
                         _item(
                           icon: Icons.storefront_outlined,
                           title: 'Gym details',
-                          subtitle: 'Name, address and opening hours',
-                          onTap: () => _push(const GymDetailsPage()),
+                          detail: 'Name, address and opening hours',
+                          page: const GymDetailsPage(),
                         ),
                         _item(
                           icon: Icons.qr_code_2_rounded,
                           title: 'Check-in QR',
-                          subtitle: 'The QR members scan at your gym',
-                          onTap: () => _push(const GymAttendanceSettingsPage()),
+                          detail: 'The QR members scan at your gym',
+                          page: const GymAttendanceSettingsPage(),
                         ),
                         _item(
                           icon: Icons.receipt_long_outlined,
                           title: 'Payments',
-                          subtitle: 'All fees collected and receipts',
-                          onTap: () => _push(const TransactionDetailsPage()),
+                          detail: 'All fees collected and receipts',
+                          page: const TransactionDetailsPage(),
                         ),
                       ]),
-                      _sectionLabel('Account'),
-                      _group([
+                      const SizedBox(height: AppGap.s),
+                      const SectionTitle('Account'),
+                      RowsCard([
                         _item(
                           icon: Icons.lock_outline_rounded,
                           title: 'Change password',
-                          onTap: () => _push(const ChangePasswordPage()),
+                          page: const ChangePasswordPage(),
                         ),
                       ]),
-                      _sectionLabel('Help'),
-                      _group([
+                      const SizedBox(height: AppGap.s),
+                      const SectionTitle('Help'),
+                      RowsCard([
                         _item(
                           icon: Icons.help_outline_rounded,
                           title: 'Help & support',
-                          subtitle: 'Questions, problems or feedback',
-                          onTap: () => _push(const HelpAndSupportPage()),
+                          detail: 'Questions, problems or feedback',
+                          page: const HelpAndSupportPage(),
                         ),
                       ]),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        height: 48,
-                        child: OutlinedButton.icon(
-                          onPressed: logoutLoading ? null : _confirmLogout,
-                          icon: logoutLoading
-                              ? const SizedBox(
-                                  height: 18,
-                                  width: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.logout_rounded, size: 20),
-                          label: Text(
-                            logoutLoading ? 'Logging out...' : 'Log out',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFDC2626),
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFFFECACA)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                      const SizedBox(height: AppGap.page),
+                      OutlinedButton.icon(
+                        onPressed: logoutLoading ? null : _confirmLogout,
+                        icon: const Icon(Icons.logout_rounded, size: 20),
+                        label: Text(logoutLoading ? 'Logging out...' : 'Log out'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          backgroundColor: AppColors.card,
+                          minimumSize: const Size(double.infinity, 52),
                         ),
                       ),
                     ],
@@ -343,6 +302,14 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Future<void> _setUpGym() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CreateGymProfilePage()),
+    );
+    if (mounted) context.read<GymProfileCubit>().getGymProfile();
+  }
+
   // ---------------------------------------------------------------- cards
 
   Widget _identityCard({
@@ -354,15 +321,10 @@ class _ProfilePageState extends State<ProfilePage> {
     required String city,
   }) {
     if (isLoading && name.isEmpty) {
-      return Shimmer.fromColors(
-        baseColor: const Color(0xFFE9EAF0),
-        highlightColor: const Color(0xFFF6F7FA),
-        child: Container(
-          height: 150,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-          ),
+      return const AppCard(
+        child: SizedBox(
+          height: 90,
+          child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
         ),
       );
     }
@@ -371,87 +333,36 @@ class _ProfilePageState extends State<ProfilePage> {
         ? 'Gym not set up yet'
         : (city.isEmpty ? gymName : '$gymName, $city');
 
-    return _Panel(
+    return AppCard(
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: AppColors.primaryLight,
-                  child: Text(
-                    _initials(name.isEmpty ? 'Owner' : name),
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name.isEmpty ? 'Gym owner' : name,
-                        maxLines: 1,
+          Row(
+            children: [
+              InitialsAvatar(name.isEmpty ? 'Owner' : name, size: 56),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name.isEmpty ? 'Gym owner' : name,
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.section),
+                    const SizedBox(height: 2),
+                    Text(gymLine,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.storefront_outlined,
-                            size: 15,
+                        style: AppText.detail.copyWith(
                             color: gymName.isEmpty
-                                ? const Color(0xFFD97706)
-                                : AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              gymLine,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: gymName.isEmpty
-                                    ? const Color(0xFFD97706)
-                                    : AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                                ? AppColors.warning
+                                : AppColors.textSecondary)),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           if (email.isNotEmpty || mobile.isNotEmpty) ...[
-            const Divider(height: 1, color: AppColors.divider),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Column(
-                children: [
-                  if (email.isNotEmpty)
-                    _contactLine(Icons.mail_outline_rounded, email),
-                  if (email.isNotEmpty && mobile.isNotEmpty)
-                    const SizedBox(height: 8),
-                  if (mobile.isNotEmpty)
-                    _contactLine(Icons.phone_outlined, mobile),
-                ],
-              ),
-            ),
+            const Divider(height: AppGap.xl, color: AppColors.divider),
+            if (mobile.isNotEmpty) _contactLine(Icons.phone_outlined, mobile),
+            if (email.isNotEmpty) _contactLine(Icons.mail_outline_rounded, email),
           ],
         ],
       ),
@@ -459,22 +370,20 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _contactLine(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 17, color: AppColors.hint),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13.5,
-              color: AppColors.textPrimary,
-            ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.hint),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.detail.copyWith(color: AppColors.textPrimary)),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -482,309 +391,65 @@ class _ProfilePageState extends State<ProfilePage> {
     final s = SubscriptionStatus.of(expiry, DateTime.now());
     final until = DateFormat('dd MMM yyyy').format(expiry.toLocal());
     final gym = gymName.isEmpty ? 'My Gym' : gymName;
-    final needsAction = s.expired || s.endingSoon;
 
-    return _Panel(
-      border: needsAction
-          ? Border.all(color: s.color.withValues(alpha: .35))
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  height: 40,
-                  width: 40,
-                  decoration: BoxDecoration(
-                    color: s.color.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    s.expired
-                        ? Icons.error_outline_rounded
-                        : Icons.verified_outlined,
-                    color: s.color,
-                    size: 21,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'GymFlow subscription',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        s.detail,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: s.color.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    s.label,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: s.color,
-                    ),
-                  ),
-                ),
-              ],
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppGap.s,
+            runSpacing: AppGap.xs,
+            children: [
+              const Text('GymFlow subscription', style: AppText.bodyBold),
+              StatusLabel(s.label, s.status),
+            ],
+          ),
+          Text(s.detail, style: AppText.detail),
+          const SizedBox(height: AppGap.m),
+          if (s.expired || s.endingSoon)
+            AppButton(
+              s.expired ? 'Renew on WhatsApp' : 'Renew early on WhatsApp',
+              iconWidget: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
+              onPressed: () {
+                SupportHelper.openWhatsApp(
+                  message:
+                      "Hello GymFlow Support, I want to renew my GymFlow subscription for gym '$gym'. Current status: ${s.label} (Plan was valid till $until).",
+                );
+              },
+            )
+          else
+            AppButton.soft(
+              'Ask about my subscription',
+              wide: true,
+              iconWidget: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
+              onPressed: () {
+                SupportHelper.openWhatsApp(
+                  message:
+                      "Hello GymFlow Support, I have a query regarding my GymFlow subscription for gym '$gym'. Current plan is active till $until.",
+                );
+              },
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 42,
-              child: needsAction
-                  ? FilledButton.icon(
-                      onPressed: () => SupportHelper.openWhatsApp(
-                        message:
-                            "Hello GymFlow Support, I want to renew my GymFlow subscription for gym '$gym'. Current status: ${s.label} (Plan was valid till $until).",
-                      ),
-                      icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 17),
-                      label: Text(
-                        s.expired
-                            ? 'Renew on WhatsApp'
-                            : 'Renew early on WhatsApp',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF25D366),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    )
-                  : OutlinedButton.icon(
-                      onPressed: () => SupportHelper.openWhatsApp(
-                        message:
-                            "Hello GymFlow Support, I have a query regarding my GymFlow subscription for gym '$gym'. Current plan is active till $until.",
-                      ),
-                      icon: const FaIcon(
-                        FontAwesomeIcons.whatsapp,
-                        size: 17,
-                        color: Color(0xFF25D366),
-                      ),
-                      label: const Text(
-                        'Ask about my subscription',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _notice({
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String text,
-    required String action,
-    required VoidCallback onAction,
-  }) {
-    return _Panel(
-      border: Border.all(color: color.withValues(alpha: .35)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    text,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: onAction,
-              style: TextButton.styleFrom(foregroundColor: color),
-              child: Text(
-                action,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
   // ---------------------------------------------------------------- menu
 
-  Widget _sectionLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
-      child: Text(
-        text.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: .6,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    );
-  }
-
-  Widget _group(List<Widget> items) {
-    return _Panel(
-      child: Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 1, indent: 62, color: AppColors.divider),
-            items[i],
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _item({
     required IconData icon,
     required String title,
-    String? subtitle,
-    required VoidCallback onTap,
+    String? detail,
+    required Widget page,
   }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        child: Row(
-          children: [
-            Container(
-              height: 36,
-              width: 36,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 20, color: AppColors.primary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.hint),
-          ],
-        ),
-      ),
+    return AppListRow(
+      leading: Icon(icon, size: 24, color: AppColors.primary),
+      title: title,
+      detail: detail,
+      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.hint),
+      onTap: () => _push(page),
     );
   }
-}
-
-class _Panel extends StatelessWidget {
-  final Widget child;
-  final BoxBorder? border;
-
-  const _Panel({required this.child, this.border});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.card,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border:
-              border ??
-              Border.all(color: AppColors.border.withValues(alpha: .7)),
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-String _initials(String text) {
-  final parts = text
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) {
-    final s = parts.first;
-    return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
 }

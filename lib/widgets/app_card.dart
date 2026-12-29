@@ -27,6 +27,25 @@ class AppCard extends StatelessWidget {
   }
 }
 
+/// [rows] in one card, with thin lines between them.
+class RowsCard extends StatelessWidget {
+  final List<Widget> rows;
+  const RowsCard(this.rows, {super.key});
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) const Divider(height: 1, color: AppColors.border),
+              row,
+            ],
+          ],
+        ),
+      );
+}
+
 /// The violet card with the most important numbers of a screen; its texts are white.
 class MainCard extends StatelessWidget {
   final Widget child;

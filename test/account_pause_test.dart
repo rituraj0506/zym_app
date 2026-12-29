@@ -91,13 +91,13 @@ void main() {
 
   testWidgets('the owner sees why, and can renew, try again or log out', (tester) async {
     await openPaused(tester, ownerExpired);
-    expect(find.text('Your subscription has expired. Contact superadmin.'), findsOneWidget);
-    expect(find.text('Renew via WhatsApp'), findsOneWidget);
+    expect(find.text('Your GymFlow subscription has ended'), findsOneWidget);
+    expect(find.text('Renew on WhatsApp'), findsOneWidget);
 
     await tester.tap(find.text('Try again'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Renew via WhatsApp'), findsNothing);
+    expect(find.text('Renew on WhatsApp'), findsNothing);
     expect(find.byType(SplashScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 1));
@@ -107,7 +107,7 @@ void main() {
     await openPaused(tester, gymExpired);
     FlutterSecureStorage.setMockInitialValues({'auth_token': 't', 'user_role': 'member'});
     expect(find.text('Gym subscription expired. Contact gym owner.'), findsOneWidget);
-    expect(find.text('Renew via WhatsApp'), findsNothing);
+    expect(find.text('Renew on WhatsApp'), findsNothing);
 
     await tester.tap(find.text('Log out'));
     await tester.pump();

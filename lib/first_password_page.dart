@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'api_serves/change_password_api_service.dart';
 import 'login_screen.dart';
 import 'network/app_error.dart';
-import 'theme/app_colors.dart';
+import 'widgets/ui.dart';
 
 /// After a login with a temporary password: choose your own. The login is saved on the
 /// phone only after that, so leaving this page means logging in again.
@@ -26,9 +26,9 @@ class FirstPasswordPage extends StatefulWidget {
 }
 
 class _FirstPasswordPageState extends State<FirstPasswordPage> {
+  final _formKey = GlobalKey<FormState>();
   final _password = TextEditingController();
   final _again = TextEditingController();
-  bool _show = false;
   bool _busy = false;
   String? _error;
 
@@ -40,19 +40,13 @@ class _FirstPasswordPageState extends State<FirstPasswordPage> {
   }
 
   Future<void> _save() async {
+    FocusScope.of(context).unfocus();
+    if (_busy || !validateAndShow(_formKey)) return;
     final password = _password.text.trim();
-    final problem = password.length < 6
-        ? 'Use at least 6 characters'
-        : password == widget.temporaryPassword
-            ? 'Choose a password other than the temporary one'
-            : password != _again.text.trim()
-                ? 'The two passwords are not the same'
-                : null;
     setState(() {
-      _error = problem;
-      _busy = problem == null;
+      _error = null;
+      _busy = true;
     });
-    if (problem != null) return;
 
     try {
       final token = await ChangePasswordApiService.firstPassword(
@@ -76,71 +70,71 @@ class _FirstPasswordPageState extends State<FirstPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(backgroundColor: AppColors.background, elevation: 0),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Choose your password',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'You logged in with a temporary password. From now on you use your own.',
-                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 28),
-              _field(_password, 'New password', TextInputAction.next),
-              const SizedBox(height: 16),
-              _field(_again, 'New password again', TextInputAction.done),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!, style: const TextStyle(color: AppColors.error)),
-              ],
-              const SizedBox(height: 28),
-              FilledButton(
-                onPressed: _busy ? null : _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  minimumSize: const Size.fromHeight(54),
-                ),
-                child: _busy
-                    ? const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
-                      )
-                    : const Text('Save and continue'),
-              ),
+      appBar: AppBar(),
+      bottomNavigationBar: BottomAction(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_error != null) ...[
+              AppNote.failed(_error!),
+              const SizedBox(height: AppGap.m),
             ],
+            AppButton(
+              'Save and continue',
+              busy: _busy,
+              onPressed: () {
+                _save();
+              },
+            ),
+          ],
+        ),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(AppGap.page, 0, AppGap.page, AppGap.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                      header: true,
+                      child: const Text('Choose your password', style: AppText.title)),
+                  const SizedBox(height: AppGap.xs),
+                  const Text(
+                    'You logged in with a temporary password. From now on you use your own.',
+                    style: AppText.detail,
+                  ),
+                  const SizedBox(height: AppGap.xl),
+                  AppPasswordField(
+                    label: 'New password',
+                    hint: 'At least 6 characters',
+                    controller: _password,
+                    validator: (v) => (v ?? '').trim().length < 6
+                        ? 'Use at least 6 characters'
+                        : v!.trim() == widget.temporaryPassword
+                            ? 'Choose a password other than the temporary one'
+                            : null,
+                  ),
+                  const SizedBox(height: AppGap.l),
+                  AppPasswordField(
+                    label: 'New password again',
+                    controller: _again,
+                    last: true,
+                    onSubmitted: _save,
+                    validator: (v) => (v ?? '').trim() != _password.text.trim()
+                        ? 'The two passwords are not the same'
+                        : null,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
-
-  Widget _field(TextEditingController c, String label, TextInputAction action) => TextField(
-        controller: c,
-        obscureText: !_show,
-        textInputAction: action,
-        onSubmitted: action == TextInputAction.done && !_busy ? (_) => _save() : null,
-        decoration: InputDecoration(
-          labelText: label,
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          suffixIcon: IconButton(
-            tooltip: _show ? 'Hide password' : 'Show password',
-            onPressed: () => setState(() => _show = !_show),
-            icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
-          ),
-        ),
-      );
 }

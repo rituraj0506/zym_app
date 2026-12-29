@@ -46,7 +46,7 @@ void main() {
     expect(find.text('Iron Fit Gym, Pune'), findsOneWidget);
     expect(find.text('rahul@ironfit.in'), findsOneWidget);
     expect(find.text('9876543210'), findsOneWidget);
-    for (final s in ['GYM', 'ACCOUNT', 'HELP']) {
+    for (final s in ['Gym', 'Account', 'Help']) {
       expect(find.text(s), findsOneWidget);
     }
     for (final s in ['Gym details', 'Check-in QR', 'Payments', 'Change password', 'Help & support']) {
@@ -76,11 +76,11 @@ void main() {
     expect(find.text('Set up your gym'), findsOneWidget);
   });
 
-  testWidgets('load error: notice with Retry that reloads', (t) async {
+  testWidgets('load error: notice with Try again that reloads', (t) async {
     final cubit = await pumpProfile(t, GymProfileError('No internet connection'));
     expect(find.text('Could not load your profile'), findsOneWidget);
     final before = cubit.loads;
-    await t.tap(find.text('Retry'));
+    await t.tap(find.text('Try again'));
     await t.pump();
     expect(cubit.loads, before + 1);
   });

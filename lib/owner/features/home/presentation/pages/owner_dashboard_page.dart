@@ -289,7 +289,7 @@ class _OwnerDashboardPageState extends State<OwnerDashboardPage> {
       return const _NothingCard(
           Icons.verified_outlined, 'No plans ending in the next 7 days.');
     }
-    return _RowsCard([
+    return RowsCard([
       for (final m in members)
         AppListRow(
           leading: InitialsAvatar(_nameOf(m.name), photo: m.profilePhoto),
@@ -308,7 +308,7 @@ class _OwnerDashboardPageState extends State<OwnerDashboardPage> {
       return const _NothingCard(Icons.login_rounded, 'No check-ins yet today.');
     }
     final time = DateFormat('h:mm a');
-    return _RowsCard([
+    return RowsCard([
       for (final c in checkIns)
         AppListRow(
           leading: InitialsAvatar(_nameOf(c.name), photo: c.profilePhoto),
@@ -333,24 +333,6 @@ class _OwnerDashboardPageState extends State<OwnerDashboardPage> {
 // ------------------------------------------------------------------ widgets
 
 /// Rows in one card with a line between them.
-class _RowsCard extends StatelessWidget {
-  final List<Widget> rows;
-  const _RowsCard(this.rows);
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            for (final (i, row) in rows.indexed) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.border),
-              row,
-            ],
-          ],
-        ),
-      );
-}
-
 class _NothingCard extends StatelessWidget {
   final IconData icon;
   final String text;

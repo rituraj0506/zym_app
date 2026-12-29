@@ -124,6 +124,97 @@ class AppTextField extends StatelessWidget {
   }
 }
 
+/// A password, hidden until the eye is pressed. The [last] one of a form sends it.
+class AppPasswordField extends StatefulWidget {
+  final String label;
+  final String? hint;
+  final TextEditingController controller;
+  final String? Function(String?)? validator;
+  final bool last;
+  final VoidCallback? onSubmitted;
+
+  const AppPasswordField(
+      {super.key,
+      required this.label,
+      required this.controller,
+      this.hint,
+      this.validator,
+      this.last = false,
+      this.onSubmitted});
+
+  @override
+  State<AppPasswordField> createState() => _AppPasswordFieldState();
+}
+
+class _AppPasswordFieldState extends State<AppPasswordField> {
+  bool _shown = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FieldLabel(
+      widget.label,
+      child: TextFormField(
+        controller: widget.controller,
+        obscureText: !_shown,
+        enableSuggestions: false,
+        autocorrect: false,
+        textInputAction: widget.last ? TextInputAction.done : TextInputAction.next,
+        onFieldSubmitted: (_) => widget.onSubmitted?.call(),
+        validator: widget.validator,
+        autovalidateMode: AutovalidateMode.onUnfocus,
+        style: AppText.body,
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          errorMaxLines: 2,
+          suffixIcon: IconButton(
+            tooltip: _shown ? 'Hide password' : 'Show password',
+            onPressed: () => setState(() => _shown = !_shown),
+            icon: Icon(_shown ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                size: 20, color: AppColors.textSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of several short choices, in as many lines as they need.
+class AppChips<T> extends StatelessWidget {
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  const AppChips(
+      {super.key, required this.options, required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: AppGap.s,
+        children: [
+          for (final (value, name) in options)
+            ChoiceChip(
+              label: Text(name),
+              selected: value == selected,
+              onSelected: (_) {
+                if (value != selected) onChanged(value);
+              },
+              showCheckmark: false,
+              labelStyle: AppText.detail.copyWith(
+                  fontFamily: AppText.family,
+                  fontWeight: FontWeight.w700,
+                  color: value == selected ? Colors.white : AppColors.textPrimary),
+              backgroundColor: AppColors.card,
+              selectedColor: AppColors.primary,
+              side: BorderSide(
+                  color: value == selected ? AppColors.primary : AppColors.border),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.field)),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+            ),
+        ],
+      );
+}
+
 /// A field that opens something to choose from (a calendar, a clock) instead of
 /// the keyboard. With [onClear] it can be emptied.
 class AppPickField extends StatelessWidget {

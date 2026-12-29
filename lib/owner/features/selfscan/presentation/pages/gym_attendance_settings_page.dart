@@ -8,8 +8,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../../api_serves/self_attendance_api_service.dart';
-import '../../../../../theme/app_colors.dart';
 import '../../../../../utils/location_helper.dart';
+import '../../../../../widgets/ui.dart';
 
 /// Owner: the gym's attendance QR (to print, or keep open on the desk), the gym
 /// location for the geofence, the radius, and QR rotation.
@@ -62,33 +62,7 @@ class _GymAttendanceSettingsPageState extends State<GymAttendanceSettingsPage> {
     }
   }
 
-  void _snack(String text, {required bool ok}) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(text),
-      backgroundColor: ok ? AppColors.success : AppColors.error,
-      behavior: SnackBarBehavior.floating,
-    ));
-  }
-
-  Future<bool> _confirm(String title, String body, String action) async {
-    final r = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-        content: Text(body, style: const TextStyle(height: 1.4)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    return r == true;
-  }
+  void _snack(String text, {required bool ok}) => showAppMessage(context, text, failed: !ok);
 
   // ---------------------------------------------------------------- actions
 
@@ -110,12 +84,13 @@ class _GymAttendanceSettingsPageState extends State<GymAttendanceSettingsPage> {
     setState(() => _saving = false);
 
     final acc = fix.accuracy.round();
-    final ok = await _confirm(
-      "Save gym location?",
-      "Stand inside the gym when you save this.\n\n"
+    final ok = await confirmDialog(
+      context,
+      title: "Save gym location?",
+      text: "Stand inside the gym when you save this.\n\n"
           "GPS accuracy now: about $acc m."
           "${acc > 50 ? "\nThat's weak. Go near the entrance or a window and try again for a better spot." : ""}",
-      "Save",
+      yes: "Save",
     );
     if (!ok) return;
 
@@ -126,11 +101,13 @@ class _GymAttendanceSettingsPageState extends State<GymAttendanceSettingsPage> {
   }
 
   Future<void> _rotate() async {
-    final ok = await _confirm(
-      "Make a new QR?",
-      "The current QR stops working at once, including every printed copy. "
-          "Use this if a photo of the QR was shared.\n\nPrint the new QR and replace the old one.",
-      "Make new QR",
+    final ok = await confirmDialog(
+      context,
+      title: "Make a new QR?",
+      warning: "The current QR stops working at once, including every printed copy.",
+      text: "Use this if a photo of the QR was shared. Print the new QR and replace the old one.",
+      yes: "Make new QR",
+      danger: true,
     );
     if (!ok) return;
     await _run(SelfAttendanceApiService.rotateQr);
@@ -158,22 +135,9 @@ class _GymAttendanceSettingsPageState extends State<GymAttendanceSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text("Self Check-in"),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-      ),
+      appBar: AppBar(title: const Text("Check-in QR")),
       body: _data == null
-          ? Center(
-              child: _loadError == null
-                  ? const CircularProgressIndicator()
-                  : Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_loadError!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(onPressed: _load, child: const Text("Try again")),
-                    ]),
-            )
+          ? (_loadError == null ? const LoadingView() : ErrorView(_loadError!, onRetry: _load))
           : AbsorbPointer(
               absorbing: _saving,
               child: Stack(children: [
@@ -186,167 +150,126 @@ class _GymAttendanceSettingsPageState extends State<GymAttendanceSettingsPage> {
 
   Widget _content() {
     final d = _data!;
-    final location = d["location"] as Map?;
-    final hasLocation = location != null;
+    final hasLocation = d["location"] is Map;
     final radius = (d["radiusM"] as num?)?.toInt() ?? 150;
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
-      children: [
-        if (!hasLocation)
-          _banner(
-            "Set the gym location to turn on member self check-in.",
-            AppColors.warning,
-          ),
-
-        // QR
-        _card(children: [
-          RepaintBoundary(
-            key: _qrKey,
-            child: Container(
-              color: Colors.white,
-              padding: const EdgeInsets.all(16),
-              child: Column(children: [
-                Text(
-                  d["gymName"]?.toString() ?? "",
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.black),
-                ),
-                const SizedBox(height: 4),
-                const Text("Scan with the GymFlow app to check in",
-                    style: TextStyle(fontSize: 13, color: Colors.black54)),
-                const SizedBox(height: 12),
-                QrImageView(
-                  data: d["qr"].toString(),
-                  version: QrVersions.auto,
-                  size: 230,
-                  backgroundColor: Colors.white,
-                ),
-                Text("QR v${d["qrVersion"]}", style: const TextStyle(fontSize: 11, color: Colors.black38)),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                onPressed: _shareQr,
-                icon: const Icon(Icons.share_rounded, size: 18),
-                label: const Text("Share / Print"),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, AppGap.xl),
+          children: [
+            if (!hasLocation) ...[
+              const AppNote(
+                "Members can check in with this QR once the gym's location is saved. "
+                "You find it below the QR.",
+                title: "Set the gym location",
+                status: Status.attention,
+                icon: Icons.location_off_outlined,
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _rotate,
-                icon: const Icon(Icons.autorenew_rounded, size: 18),
-                label: const Text("New QR"),
-              ),
-            ),
-          ]),
-        ]),
-
-        // Location + radius
-        _sectionTitle("GYM LOCATION"),
-        _card(children: [
-          Row(children: [
-            Icon(hasLocation ? Icons.location_on_rounded : Icons.location_off_rounded,
-                color: hasLocation ? AppColors.success : AppColors.warning),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                hasLocation ? "Location saved" : "Not set yet",
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 6),
-          const Text(
-            "Stand inside the gym and tap the button. A scan counts only within the distance below.",
-            style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.35),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-              onPressed: _setLocationHere,
-              icon: const Icon(Icons.my_location_rounded, size: 18),
-              label: Text(hasLocation ? "Update to my current location" : "Set gym location here"),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text("Allowed distance", style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final r in radiusChoices)
-                ChoiceChip(
-                  label: Text("$r m"),
-                  selected: r == radius,
-                  onSelected: (_) => r == radius
-                      ? null
-                      : _run(() => SelfAttendanceApiService.updateSettings(radiusM: r),
-                          okMessage: "Distance set to $r m"),
-                ),
+              const SizedBox(height: AppGap.m),
             ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            "Basement or weak GPS? Use 150 m or more.",
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-        ]),
-
-        // How attendance is marked
-        _sectionTitle("HOW ATTENDANCE IS MARKED"),
-        _card(children: const [
-          Text(
-            "Members scan this QR with the app, inside the gym.",
-            style: TextStyle(fontSize: 13.5, height: 1.4),
-          ),
-          SizedBox(height: 6),
-          Text(
-            "Member without a phone? Open the member's profile and tap 'Mark Attendance'. It shows as Manual in the attendance list.",
-            style: TextStyle(fontSize: 13.5, height: 1.4, color: AppColors.textSecondary),
-          ),
-        ]),
-      ],
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RepaintBoundary(key: _qrKey, child: _qrCard(d)),
+                  const SizedBox(height: AppGap.m),
+                  AppButton("Share or print", icon: Icons.share_outlined, onPressed: _shareQr),
+                  const SizedBox(height: AppGap.s),
+                  AppButton.soft("New QR", wide: true, icon: Icons.autorenew_rounded,
+                      onPressed: () {
+                    _rotate();
+                  }),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppGap.s),
+            const SectionTitle("Gym location"),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: hasLocation
+                        ? const StatusLabel("Location saved", Status.good)
+                        : const StatusLabel("Not set yet", Status.attention),
+                  ),
+                  const SizedBox(height: AppGap.s),
+                  const Text(
+                    "Stand inside the gym and tap the button. A scan counts only within the distance below.",
+                    style: AppText.detail,
+                  ),
+                  const SizedBox(height: AppGap.m),
+                  AppButton.soft(
+                    hasLocation ? "Update to my current location" : "Set gym location here",
+                    wide: true,
+                    icon: Icons.my_location_rounded,
+                    onPressed: () {
+                      _setLocationHere();
+                    },
+                  ),
+                  const SizedBox(height: AppGap.l),
+                  FieldLabel(
+                    "Allowed distance",
+                    help: "Basement or weak GPS? Use 150 m or more.",
+                    child: AppChips<int>(
+                      options: [for (final r in radiusChoices) (r, "$r m")],
+                      selected: radius,
+                      onChanged: (r) => _run(
+                          () => SelfAttendanceApiService.updateSettings(radiusM: r),
+                          okMessage: "Distance set to $r m"),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppGap.s),
+            const SectionTitle("How attendance is marked"),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Members scan this QR with the app, inside the gym.",
+                      style: AppText.body),
+                  const SizedBox(height: AppGap.s),
+                  const Text(
+                    "Member without a phone? Open the member's profile and tap 'Mark Attendance'. It shows as Manual in the attendance list.",
+                    style: AppText.detail,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _banner(String text, Color color) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(children: [
-          Icon(Icons.info_outline_rounded, color: color),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600))),
+  /// What is shared and printed: black on white.
+  Widget _qrCard(Map<String, dynamic> d) => Container(
+        color: Colors.white,
+        padding: const EdgeInsets.all(AppGap.m),
+        child: Column(children: [
+          Text(
+            d["gymName"]?.toString() ?? "",
+            textAlign: TextAlign.center,
+            style: AppText.title.copyWith(color: Colors.black),
+          ),
+          const SizedBox(height: AppGap.xs),
+          Text("Scan with the GymFlow app to check in",
+              textAlign: TextAlign.center,
+              style: AppText.detail.copyWith(color: Colors.black87)),
+          const SizedBox(height: AppGap.m),
+          QrImageView(
+            data: d["qr"].toString(),
+            version: QrVersions.auto,
+            size: 230,
+            backgroundColor: Colors.white,
+          ),
+          Text("QR v${d["qrVersion"]}", style: AppText.small),
         ]),
-      );
-
-  Widget _sectionTitle(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-        child: Text(t,
-            style: const TextStyle(
-                fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.8)),
-      );
-
-  Widget _card({required List<Widget> children}) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: const [BoxShadow(color: AppColors.shadow, blurRadius: 10, offset: Offset(0, 3))],
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
       );
 }
