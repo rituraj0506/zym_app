@@ -448,3 +448,4 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Decided while building:** "Last attendance" is no longer on Profile, as Home's calendar shows it.
   - **Tests:** new `member_account_look_test.dart` 31: nine states at 320 wide with 1.3x text and at 390, logout asks and forgets, Back and Exit, receipt asked for once. App 754 pass, only the old template counter test fails. Analyzer: 13, nothing new.
   - **Not checked:** a real phone (sharing a receipt, WhatsApp, Exit), an Android build. No gym should get a new build before that.
+- 29 Dec 2026: 4.4 part 3 pushed (app `c421d82`). Release test APK built from it (53.5 MB, debug key, not for gyms). Phone checks listed in `PHONE_CHECKLIST.md`; none done yet.
