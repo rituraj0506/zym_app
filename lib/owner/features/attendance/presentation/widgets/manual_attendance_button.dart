@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../api_serves/manual_attendance_api_service.dart';
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 
 /// Owner marks a member's check-in / check-out by hand, for a member who came
 /// without a phone. The server decides check-in or check-out with the same rules
@@ -30,35 +30,16 @@ class _ManualAttendanceButtonState extends State<ManualAttendanceButton> {
   bool _loading = false;
 
   Future<void> _onPressed() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          "Mark attendance?",
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-        ),
-        content: Text(
-          "Mark attendance for ${widget.memberName}.\n\n"
+    final confirmed = await confirmDialog(
+      context,
+      title: "Mark attendance?",
+      text: "Mark attendance for ${widget.memberName}.\n\n"
           "Not checked in today: this checks in.\n"
           "Already checked in: this checks out.",
-          style: const TextStyle(fontSize: 14, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel"),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Mark"),
-          ),
-        ],
-      ),
+      yes: "Mark",
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _loading = true);
 
@@ -85,7 +66,6 @@ class _ManualAttendanceButtonState extends State<ManualAttendanceButton> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         icon: Icon(
           ok ? Icons.check_circle_rounded : Icons.error_rounded,
           color: ok ? AppColors.success : AppColors.error,
@@ -94,7 +74,7 @@ class _ManualAttendanceButtonState extends State<ManualAttendanceButton> {
         content: Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          style: AppText.bodyBold,
         ),
         actions: [
           TextButton(
@@ -112,44 +92,26 @@ class _ManualAttendanceButtonState extends State<ManualAttendanceButton> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.isActive && !_loading;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 48,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              disabledBackgroundColor: AppColors.border,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            onPressed: enabled ? _onPressed : null,
-            icon: _loading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.how_to_reg_rounded, size: 20),
-            label: Text(
-              _loading ? "Marking..." : "Mark Attendance (no phone)",
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
+        AppButton(
+          "Mark Attendance (no phone)",
+          icon: Icons.how_to_reg_rounded,
+          busy: _loading,
+          // Not the Future: the button waits for the server, not for the dialogs.
+          onPressed: widget.isActive
+              ? () {
+                  _onPressed();
+                }
+              : null,
         ),
         if (!widget.isActive) ...[
           const SizedBox(height: 6),
           const Text(
             "Only active members can be marked present.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: AppText.detail,
           ),
         ],
       ],

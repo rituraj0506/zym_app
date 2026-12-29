@@ -495,7 +495,17 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
         ? member.mobNo.trim()
         : (member.user?.mobNo ?? '');
 
-    void openProfile() => MemberProfileSheet.show(context, member: member);
+    Future<void> edit() async {
+      final memberCubit = context.read<MemberCubit>();
+      final updated = await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => AddMemberPage(member: member)),
+      );
+      if (updated == true) memberCubit.getAllMembers(isRefresh: true);
+    }
+
+    void openProfile() =>
+        MemberProfileSheet.show(context, member: member, onEdit: edit);
 
     return MemberTile(
       name: name,
@@ -511,14 +521,7 @@ class _MemberDetailsPageState extends State<MemberDetailsPage> {
       isTablet: isTablet,
       onTap: openProfile,
       onViewProfile: openProfile,
-      onEdit: () async {
-        final memberCubit = context.read<MemberCubit>();
-        final updated = await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => AddMemberPage(member: member)),
-        );
-        if (updated == true) memberCubit.getAllMembers(isRefresh: true);
-      },
+      onEdit: edit,
       onDownloadPdf: member.hasReceipt
           ? () => context.read<MemberFeeCubit>().downloadLatestReceiptPdf(
               member.id,

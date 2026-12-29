@@ -1,484 +1,157 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
-import '../../../../../theme/app_colors.dart';
-import '../../../../../utils/photo_config.dart'; // PHOTO: off for now
+
 import '../../../../../owner/models/member_response.dart';
+import '../../../../../utils/photo_config.dart'; // PHOTO: off for now
+import '../../../../../utils/support_helper.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../attendance/presentation/widgets/manual_attendance_button.dart';
 import '../widgets/new_password_button.dart';
+import 'member_tile.dart';
 
+/// "XXXX XXXX 9012": the profile is often open while others look on. The whole
+/// number is in Edit member.
+String maskedAadhaar(String number) {
+  final digits = number.replaceAll(RegExp(r'\s'), '');
+  if (digits.isEmpty) return 'Not provided';
+  // A number too short to hide anything is not shown at all.
+  return digits.length <= 4
+      ? 'XXXX'
+      : 'XXXX XXXX ${digits.substring(digits.length - 4)}';
+}
+
+/// Everything about one member, with Call, WhatsApp and Edit on top.
 class MemberProfileSheet extends StatelessWidget {
   final MemberData member;
   final VoidCallback? onEdit;
-  final VoidCallback? onDownloadPdf;
 
-  const MemberProfileSheet({
-    super.key,
-    required this.member,
-    this.onEdit,
-    this.onDownloadPdf,
-  });
+  const MemberProfileSheet({super.key, required this.member, this.onEdit});
 
-  static void show(
-    BuildContext context, {
-    required MemberData member,
-    VoidCallback? onEdit,
-    VoidCallback? onDownloadPdf,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => MemberProfileSheet(
-        member: member,
-        onEdit: onEdit,
-        onDownloadPdf: onDownloadPdf,
-      ),
-    );
-  }
+  static void show(BuildContext context, {required MemberData member, VoidCallback? onEdit}) =>
+      showAppSheet<void>(context,
+          builder: (_) => MemberProfileSheet(member: member, onEdit: onEdit));
 
-  String _formatDate(DateTime? date) {
-    if (date == null) return "N/A";
-    return DateFormat("dd MMM yyyy").format(date.toLocal());
-  }
+  static String _date(DateTime? date, String none) =>
+      date == null ? none : DateFormat('d MMM yyyy').format(date.toLocal());
 
   @override
   Widget build(BuildContext context) {
-    final bool isExpired = member.memberStatus.toLowerCase() == "expired";
-    final Color statusColor = isExpired ? AppColors.error : AppColors.success;
-    final String email = (member.user?.email ?? "").isEmpty ? "Not provided" : member.user!.email;
-    final String mobNo = member.user?.mobNo ?? member.mobNo;
-    final String planName = member.plan?.planName ?? "No Plan";
-    final num planPrice = member.plan?.price ?? 0;
-    final int planMonths = member.plan?.durationInMonths ?? 0;
+    final user = member.user;
+    final name = [member.name.trim(), user?.name.trim() ?? '', 'Member']
+        .firstWhere((n) => n.isNotEmpty);
+    final phone =
+        [user?.mobNo.trim() ?? '', member.mobNo.trim()].firstWhere((p) => p.isNotEmpty, orElse: () => '');
+    final email = user?.email.trim() ?? '';
+    final plan = member.plan;
+    final (stands, status) = _standing();
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.88,
-      ),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF8F9FD),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return AppSheet(children: [
+      Row(
         children: [
-          // Drag handle
-          const SizedBox(height: 12),
-          Container(
-            width: 44,
-            height: 5,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(10),
-            ),
+          GestureDetector(
+            onTap: showPhoto(member.profilePhoto)
+                ? () => _viewFullImage(context, member.profilePhoto, name)
+                : null,
+            child: InitialsAvatar(name, photo: member.profilePhoto, size: 64),
           ),
-
-          // Header Bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(width: AppGap.l),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Member Profile",
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 22),
-                  onPressed: () => Navigator.pop(context),
-                  color: Colors.grey.shade600,
-                ),
+                Semantics(header: true, child: Text(name, style: AppText.title)),
+                const SizedBox(height: 6),
+                StatusLabel(stands, status),
               ],
-            ),
-          ),
-
-          const Divider(height: 1, color: Color(0xFFEEEEEE)),
-
-          // Scrollable Content
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Profile Hero Card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        // Avatar (Clickable to view full image)
-                        GestureDetector(
-                          onTap: showPhoto(member.profilePhoto)
-                              ? () => _viewFullImage(
-                                    context,
-                                    member.profilePhoto,
-                                    member.user?.name ?? member.name,
-                                  )
-                              : null,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 84,
-                                height: 84,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppColors.primary.withValues(alpha: 0.25),
-                                    width: 3,
-                                  ),
-                                ),
-                                child: ClipOval(
-                                  child: showPhoto(member.profilePhoto)
-                                      ? CachedNetworkImage(
-                                          imageUrl: member.profilePhoto,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) => Container(
-                                            color: AppColors.primaryLight,
-                                            child: const Icon(
-                                              Icons.person_rounded,
-                                              size: 40,
-                                              color: AppColors.primary,
-                                            ),
-                                          ),
-                                          errorWidget: (context, url, error) => Container(
-                                            color: AppColors.primaryLight,
-                                            child: const Icon(
-                                              Icons.person_rounded,
-                                              size: 40,
-                                              color: AppColors.primary,
-                                            ),
-                                          ),
-                                        )
-                                      : Container(
-                                          color: AppColors.primaryLight,
-                                          child: Center(
-                                            child: Text(
-                                              member.name.isNotEmpty
-                                                  ? member.name[0].toUpperCase()
-                                                  : "M",
-                                              style: const TextStyle(
-                                                fontSize: 32,
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.primary,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                              ),
-                              if (showPhoto(member.profilePhoto))
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primary,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 2,
-                                      ),
-                                    ),
-                                    child: const Icon(
-                                      Icons.fullscreen_rounded,
-                                      size: 14,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // Name
-                        Text(
-                          member.name,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        // Status Badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  color: statusColor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                member.memberStatus.toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: statusColor,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Membership & Plan Details Card
-                  _buildSectionHeader("MEMBERSHIP & PLAN"),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        if (member.plan != null) ...[
-                          _buildInfoRow(
-                            icon: Icons.card_membership_rounded,
-                            label: "Current Plan",
-                            value: planMonths > 0
-                                ? (planName.toLowerCase().contains("month") ||
-                                        planName.toLowerCase().contains("year")
-                                    ? planName
-                                    : "$planName ($planMonths Months)")
-                                : planName,
-                            highlightValue: true,
-                          ),
-                          const Divider(height: 20),
-                          _buildInfoRow(
-                            icon: Icons.payments_outlined,
-                            label: "Plan price today",
-                            value: "₹$planPrice",
-                          ),
-                          const Divider(height: 20),
-                        ],
-                        _buildInfoRow(
-                          icon: Icons.calendar_today_rounded,
-                          label: "Joining Date",
-                          value: _formatDate(member.joiningDate),
-                        ),
-                        const Divider(height: 20),
-                        _buildInfoRow(
-                          icon: Icons.event_busy_rounded,
-                          label: "Expiry Date",
-                          value: _formatDate(member.expiryDate),
-                          valueColor: statusColor,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Personal Info Card
-                  _buildSectionHeader("PERSONAL & CONTACT DETAILS"),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        _buildInfoRow(
-                          icon: Icons.phone_android_rounded,
-                          label: "Mobile Number",
-                          value: mobNo,
-                        ),
-                        const Divider(height: 20),
-                        _buildInfoRow(
-                          icon: Icons.email_outlined,
-                          label: "Email Address",
-                          value: email,
-                        ),
-                        const Divider(height: 20),
-                        _buildInfoRow(
-                          icon: Icons.cake_outlined,
-                          label: "Age",
-                          value: member.age > 0 ? "${member.age} Years" : "Not specified",
-                        ),
-                        const Divider(height: 20),
-                        _buildInfoRow(
-                          icon: Icons.badge_outlined,
-                          label: "Aadhaar Number",
-                          value: member.aadhaarNo.trim().isNotEmpty
-                              ? member.aadhaarNo
-                              : "Not provided",
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  _buildSectionHeader("LOGIN"),
-                  const SizedBox(height: 8),
-                  NewPasswordButton(memberId: member.id, memberName: member.name),
-
-                  const SizedBox(height: 20),
-
-                  // Attendance & Activity Card
-                  _buildSectionHeader("ACTIVITY & ATTENDANCE"),
-                  const SizedBox(height: 8),
-
-                  // Owner marks attendance by hand (member came without a phone)
-                  ManualAttendanceButton(
-                    memberId: member.id,
-                    memberName: member.user?.name ?? member.name,
-                    isActive: member.memberStatus.toLowerCase() == "active",
-                  ),
-                  const SizedBox(height: 12),
-
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        _buildInfoRow(
-                          icon: Icons.access_time_rounded,
-                          label: "Last Attendance",
-                          value: member.lastAttendanceDate != null
-                              ? _formatDate(member.lastAttendanceDate)
-                              : "Never visited yet",
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF6B7280),
-          letterSpacing: 0.8,
-        ),
+      const SizedBox(height: AppGap.page),
+      Row(
+        children: [
+          for (final (i, tile) in [
+            ActionTile('Call',
+                icon: const Icon(Icons.call_outlined),
+                onPressed: phone.isEmpty ? null : () => SupportHelper.callSupport(phone: phone)),
+            ActionTile('WhatsApp',
+                icon: const FaIcon(FontAwesomeIcons.whatsapp),
+                onPressed: phone.isEmpty
+                    ? null
+                    : () => SupportHelper.openWhatsApp(phone: phone, message: '')),
+            if (onEdit != null)
+              ActionTile('Edit', icon: const Icon(Icons.edit_outlined), onPressed: () {
+                Navigator.pop(context);
+                onEdit!();
+              }),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: AppGap.s),
+            Expanded(child: tile),
+          ],
+        ],
       ),
+      const SizedBox(height: AppGap.s),
+      const SectionTitle('Plan'),
+      DetailCard([
+        if (plan == null)
+          const DetailRow('Current plan', 'No plan')
+        else ...[
+          DetailRow('Current plan', _planName(plan)),
+          DetailRow('Price today', NumberFormat.currency(locale: 'en_IN', symbol: '\u20B9', decimalDigits: 0)
+                  .format(plan.price)),
+        ],
+        DetailRow('Member since', _date(member.joiningDate, 'Not known')),
+        DetailRow('Ends on', _date(member.expiryDate, 'No end date'),
+            color: status == Status.bad ? AppColors.error : AppColors.textPrimary),
+      ]),
+      const SizedBox(height: AppGap.s),
+      const SectionTitle('Contact'),
+      DetailCard([
+        DetailRow('Mobile number', phone.isEmpty ? 'Not provided' : phone),
+        DetailRow('Email', email.isEmpty ? 'Not provided' : email),
+        DetailRow('Age', member.age > 0 ? '${member.age} years' : 'Not provided'),
+        DetailRow('Aadhaar', maskedAadhaar(member.aadhaarNo)),
+      ]),
+      const SizedBox(height: AppGap.s),
+      const SectionTitle('Attendance'),
+      DetailCard([DetailRow('Last visit', _date(member.lastAttendanceDate, 'Never checked in'))]),
+      const SizedBox(height: AppGap.m),
+      // The owner marks attendance by hand: the member came without a phone.
+      ManualAttendanceButton(
+        memberId: member.id,
+        memberName: name,
+        isActive: member.memberStatus.toLowerCase() == 'active',
+      ),
+      const SizedBox(height: AppGap.s),
+      const SectionTitle('Login'),
+      NewPasswordButton(memberId: member.id, memberName: name),
+    ]);
+  }
+
+  /// The same words as in the Members list, which says "Ends" next to the plan.
+  (String, Status) _standing() {
+    final info = statusInfo(member.expiryDate, member.memberStatus, DateTime.now());
+    final label = info.label.startsWith('Ends') ? 'Plan e${info.label.substring(1)}' : info.label;
+    return (
+      label,
+      info.ended
+          ? Status.bad
+          : info.dot == MemberTile.amber
+              ? Status.attention
+              : info.dot == MemberTile.green
+                  ? Status.good
+                  : Status.neutral,
     );
   }
 
-  Widget _buildInfoRow({
-    required IconData icon,
-    required String label,
-    required String value,
-    Color? valueColor,
-    bool highlightValue = false,
-  }) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 18, color: AppColors.primary),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: highlightValue ? FontWeight.w700 : FontWeight.w600,
-                  color: valueColor ?? AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+  static String _planName(PlanModel plan) {
+    final months = plan.durationInMonths;
+    final lower = plan.planName.toLowerCase();
+    return months > 0 && !lower.contains('month') && !lower.contains('year')
+        ? '${plan.planName} ($months ${months == 1 ? 'month' : 'months'})'
+        : plan.planName;
   }
 
   void _viewFullImage(BuildContext context, String imageUrl, String name) {

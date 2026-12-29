@@ -12,6 +12,9 @@ enum _Kind { main, soft, danger }
 class AppButton extends StatefulWidget {
   final String label;
   final IconData? icon;
+
+  /// In the place of [icon], for one that isn't an [IconData] (WhatsApp).
+  final Widget? iconWidget;
   final FutureOr<void> Function()? onPressed;
   final bool busy;
 
@@ -21,17 +24,17 @@ class AppButton extends StatefulWidget {
 
   /// The one main action of a screen.
   const AppButton(this.label,
-      {super.key, required this.onPressed, this.icon, this.busy = false, this.wide = true})
+      {super.key, required this.onPressed, this.icon, this.iconWidget, this.busy = false, this.wide = true})
       : _kind = _Kind.main;
 
   /// Any other action.
   const AppButton.soft(this.label,
-      {super.key, required this.onPressed, this.icon, this.busy = false, this.wide = false})
+      {super.key, required this.onPressed, this.icon, this.iconWidget, this.busy = false, this.wide = false})
       : _kind = _Kind.soft;
 
   /// Something that removes or stops.
   const AppButton.danger(this.label,
-      {super.key, required this.onPressed, this.icon, this.busy = false, this.wide = true})
+      {super.key, required this.onPressed, this.icon, this.iconWidget, this.busy = false, this.wide = true})
       : _kind = _Kind.danger;
 
   @override
@@ -90,8 +93,8 @@ class _AppButtonState extends State<AppButton> {
                 child: CircularProgressIndicator(strokeWidth: 2.2, color: text),
               ),
               const SizedBox(width: AppGap.s),
-            ] else if (widget.icon != null) ...[
-              Icon(widget.icon, size: 20),
+            ] else if (widget.icon != null || widget.iconWidget != null) ...[
+              widget.iconWidget ?? Icon(widget.icon, size: 20),
               const SizedBox(width: AppGap.s),
             ],
             Flexible(child: label),

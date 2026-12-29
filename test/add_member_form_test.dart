@@ -75,22 +75,22 @@ void main() {
     await t.enterText(find.widgetWithText(TextFormField, 'Enter full name'), 'Rahul');
     await t.enterText(find.widgetWithText(TextFormField, 'Enter 10-digit mobile number'), '9876543210');
     expect(find.text('Password'), findsNothing); // the server makes it; the email is optional
-    await t.tap(find.byType(Switch));
+    await t.tap(find.text('Already a member'));
     await t.pumpAndSettle();
-    expect(find.text('Current Plan'), findsOneWidget);
-    expect(find.text('Payment Mode'), findsNothing);
-    await t.tap(find.text('Select Expiry Date'));
+    expect(find.text('Current plan'), findsOneWidget);
+    expect(find.text('Paid by'), findsNothing);
+    await t.tap(find.text('Select end date'));
     await t.pumpAndSettle();
     await t.tap(find.text('OK'));
     await t.pumpAndSettle();
 
-    await t.tap(find.text('Save Member'));
+    await t.tap(find.text('Save member'));
     await t.pumpAndSettle();
     expect(find.text('Please select a plan'), findsOneWidget);
     expect(saved.calls, isEmpty);
 
     await pick(t, 'Quarterly');
-    await t.tap(find.text('Save Member'));
+    await t.tap(find.text('Save member'));
     await t.pumpAndSettle();
     expect(saved.calls, ['add Rahul p3 existing=true ends=true']);
   });
@@ -110,7 +110,7 @@ void main() {
   testWidgets('edit: the plan of an existing member can be corrected', (t) async {
     final saved = await open(t, member: rahul({'_id': 'p3', 'planName': 'Quarterly', 'durationInMonths': 3}));
     await pick(t, 'Half Yearly');
-    await t.tap(find.text('Update Member'));
+    await t.tap(find.text('Save changes'));
     await t.pumpAndSettle();
     expect(saved.calls, ['update m1 p6']);
   });
@@ -118,7 +118,7 @@ void main() {
   testWidgets('edit: a plan no longer offered is shown and kept', (t) async {
     final saved = await open(t, member: rahul({'_id': 'old', 'planName': 'Summer Offer', 'durationInMonths': 2}));
     expect(find.text('Summer Offer'), findsOneWidget);
-    await t.tap(find.text('Update Member'));
+    await t.tap(find.text('Save changes'));
     await t.pumpAndSettle();
     expect(saved.calls, ['update m1 old']);
   });

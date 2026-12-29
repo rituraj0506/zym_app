@@ -169,6 +169,16 @@ Order: trust first, then daily use, then onboarding, then looks (so each member 
     - **Not changed:** what a button does, what is loaded, search, tabs, receipts, WhatsApp texts, the backend.
     - **Tests:** the 45 screen tests of these pages keep passing (only texts changed on purpose are edited, and listed); new: each page at 320 wide and 1.3x text with long names and large amounts, no overflow; the bottom bar opens the right tab. Before / after screenshots of every state, plus the bottom bar.
     - **Rollback:** revert the app commit.
+  - [x] **Group 2: Add / Edit member, member profile, import, share logins, renew, remove**
+    - **Add member:** three cards in the order the owner works: who (name, mobile number), plan (new or existing member as two choices like Renew / Rejoin, plan, paid by or the dates), more details (email, age, Aadhaar; closed at first, all optional). "Save member" stays at the bottom of the screen. The missing plan or date is shown at its field, not only as a message.
+    - **Edit member:** the same form; the locked plan says why ("The plan can be changed for 24 hours after adding. Use Renew after that.").
+    - **Member profile:** initials, name, status and "Plan ends in 5 days" on top; Call, WhatsApp and Edit as buttons; then plan, contact, attendance and login. Aadhaar shows only its last 4 digits here; the full number is in Edit.
+    - **Remove member:** says the member's name and what is deleted (the member and all attendance; payments stay); the red button waits while it works.
+    - **Import, Share logins, the login sheet, Renew:** same steps and texts, on the shared parts.
+    - **Shared parts added:** form field, date field, choice card, bottom sheet, detail row.
+    - **Not changed:** what is sent to the server, the checks, who may change a plan, import rules, WhatsApp texts, the backend.
+    - **Tests:** the existing tests of these screens keep passing (texts changed on purpose are listed); new: what Add and Edit send stays the same for a new member, an existing member and an edit, written against the old form first; each screen at 320 wide with 1.3x text and with the keyboard open; Aadhaar masked; the remove text. Before / after screenshots: there are none yet for five of these screens, so they are taken before the change.
+    - **Rollback:** revert the app commit.
 - [ ] **4.4 Member screens** rebuilt with the engagement features:
   - streak and "X days this month", with a weekly goal the member sets;
   - attendance calendar;
@@ -346,3 +356,12 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Tests:** new `owner_screens_look_test.dart`: 15 states at 320 wide with 1.3x text and at 390, long names and large amounts; flagged name, payment time and tab names not cut; the bottom bar opens each tab, Back goes home and asks before closing.
   - **Changed on purpose in old tests:** "Retry" to "Try again" (5), the texts of the home card and header (3), initials of a one-word name (1).
   - **Not checked:** a real phone, an Android build. The other owner screens still have the old layout.
+- 28 Dec 2026: 4.3 group 1 pushed (app `925d17b`). Group 2 planned, no code.
+- 29 Dec 2026: Step 4.3, group 2 built as planned: Add / Edit member, member profile, import, share logins, login sheet, renew, remove.
+  - **App:** new shared parts `app_form.dart` (text field, date field, choice cards), `app_sheet.dart`, `app_info.dart` (note, detail rows, action tile) and `BottomAction` in `app_page.dart`.
+  - **Decided while building:** after a failed save the first mistake is scrolled into view, and a wrong email opens the closed part. "Please select a plan" and server errors of Renew and Remove are now on the sheet; before, they were behind it. The profile's top label says the status and the date in one ("Plan ends in 5 days", "Active till 15 Mar 2027").
+  - **Found by the tests:** a message from the server covered the fixed "Save member" button; it now shows above it.
+  - **Address removed** from Add member (owner's decision, 29 Dec 2026): what was typed there was never sent or saved, and the server has no field for it.
+  - **Tests:** `member_form_payload_test.dart` 5, passed on the old form first and then unchanged on the new one (only how the test taps changed); `member_screens_look_test.dart` 45: ten states at 320 wide with 1.3x text, also with the keyboard open, and at 390; Aadhaar masked; remove text; messages. App 564 pass, only the old template counter test fails. Analyzer: nothing new.
+  - **Changed on purpose in old tests:** "Save Member" / "Update Member" to "Save member" / "Save changes", "Payment Mode" to "Paid by", "Current Plan" to "Current plan", "Select Expiry Date" to "Select end date", the switch to "Already a member".
+  - **Not checked:** a real phone, an Android build.

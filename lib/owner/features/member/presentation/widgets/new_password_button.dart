@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../api_serves/member_api_services.dart';
 import '../../../../../network/app_error.dart';
+import '../../../../../widgets/ui.dart';
 import 'share_login_sheet.dart';
 
 /// For a member who forgot the password: makes a new temporary one to pass on.
@@ -18,21 +19,14 @@ class _NewPasswordButtonState extends State<NewPasswordButton> {
   bool _busy = false;
 
   Future<void> _start() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Make a new password?'),
-        content: Text(
-          'The current password of ${widget.memberName} stops working and their phone is '
+    final yes = await confirmDialog(
+      context,
+      title: 'Make a new password?',
+      text: 'The current password of ${widget.memberName} stops working and their phone is '
           'signed out. You get a temporary password to send them.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Make new password')),
-        ],
-      ),
+      yes: 'Make new password',
     );
-    if (yes != true || !mounted) return;
+    if (!yes || !mounted) return;
 
     setState(() => _busy = true);
     try {
@@ -55,12 +49,14 @@ class _NewPasswordButtonState extends State<NewPasswordButton> {
   }
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-        onPressed: _busy ? null : _start,
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        icon: _busy
-            ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.key_rounded, size: 18),
-        label: const Text('New temporary password'),
+  Widget build(BuildContext context) => AppButton.soft(
+        'New temporary password',
+        wide: true,
+        icon: Icons.key_rounded,
+        busy: _busy,
+        // Not the Future: the button waits for the server, not for the dialogs.
+        onPressed: () {
+          _start();
+        },
       );
 }

@@ -118,3 +118,25 @@ class SmallButton extends StatelessWidget {
     );
   }
 }
+
+/// The main button of a form, always in view. As a Scaffold's bottomNavigationBar
+/// it moves up with the keyboard, and messages show above it instead of over it.
+class BottomAction extends StatelessWidget {
+  final Widget child;
+  const BottomAction({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, AppGap.m),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child),
+        ),
+      ),
+    );
+  }
+}

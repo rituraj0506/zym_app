@@ -1,350 +1,82 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../widgets/ui.dart';
 import '../cubit/delete_member_cubit.dart';
 import '../cubit/delete_member_state.dart';
 import '../cubit/expired_plan_cubit.dart';
 
-class DeleteMemberPage
-    extends StatelessWidget {
-
+/// Asks before a member is removed for good, and says what goes and what stays
+/// (as the server does it: DELETE /members/delete).
+class DeleteMemberPage extends StatelessWidget {
   final String memberId;
+  final String memberName;
 
-  const DeleteMemberPage({
-    super.key,
-    required this.memberId,
-  });
+  const DeleteMemberPage({super.key, required this.memberId, required this.memberName});
 
   @override
   Widget build(BuildContext context) {
-
-    return BlocConsumer<
-        DeleteMemberCubit,
-        DeleteMemberState>(
-
-      listener:
-          (
-          context,
-          state,
-          ) {
-
-        /// SUCCESS
-        if (state
-        is DeleteMemberSuccess) {
-
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
-
-            SnackBar(
-              content:
-              Text(
-                state.message,
-              ),
-            ),
-          );
-
-          /// REFRESH MEMBERS
-          context
-              .read<
-              ExpiredPlanCubit>()
-              .fetchAll();
-
-          Navigator.pop(
-            context,
-          );
-        }
-
-        /// ERROR
-        if (state
-        is DeleteMemberError) {
-
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
-
-            SnackBar(
-
-              backgroundColor:
-              Colors.red,
-
-              content:
-              Text(
-                state.message,
-              ),
-            ),
-          );
-        }
+    return BlocConsumer<DeleteMemberCubit, DeleteMemberState>(
+      listener: (context, state) {
+        if (state is! DeleteMemberSuccess) return;
+        showAppMessage(context, state.message);
+        context.read<ExpiredPlanCubit>().fetchAll();
+        Navigator.pop(context);
       },
-
-      builder:
-          (
-          context,
-          state,
-          ) {
-
-        return Container(
-
-          padding:
-          const EdgeInsets.all(
-            20,
-          ),
-
-          decoration:
-          const BoxDecoration(
-
-            color: Colors.white,
-
-            borderRadius:
-            BorderRadius.only(
-
-              topLeft:
-              Radius.circular(30),
-
-              topRight:
-              Radius.circular(30),
-            ),
-          ),
-
-          child: SafeArea(
-
-            child: Column(
-
-              mainAxisSize:
-              MainAxisSize.min,
-
+      builder: (context, state) {
+        final working = state is DeleteMemberLoading;
+        final name = memberName.trim().isEmpty ? 'this member' : memberName.trim();
+        // Going back halfway would hide whether the member was removed.
+        return PopScope(
+          canPop: !working,
+          child: AppSheet(
+            title: 'Remove $name?',
+            detail: 'This can\'t be undone.',
+            bottom: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-
-                /// TOP HANDLE
-                Container(
-
-                  width: 50,
-                  height: 5,
-
-                  decoration:
-                  BoxDecoration(
-
-                    color:
-                    Colors.grey.shade300,
-
-                    borderRadius:
-                    BorderRadius.circular(
-                      20,
-                    ),
-                  ),
+                if (state is DeleteMemberError) ...[
+                  AppNote.failed(state.message),
+                  const SizedBox(height: AppGap.m),
+                ],
+                AppButton.danger(
+                  'Remove member',
+                  busy: working,
+                  onPressed: () =>
+                      context.read<DeleteMemberCubit>().deleteMember(memberId: memberId),
                 ),
-
-                const SizedBox(
-                  height: 24,
-                ),
-
-                /// ICON
-                Container(
-
-                  padding:
-                  const EdgeInsets.all(
-                    22,
-                  ),
-
-                  decoration:
-                  BoxDecoration(
-
-                    color:
-                    Colors.red.shade50,
-
-                    shape:
-                    BoxShape.circle,
-                  ),
-
-                  child: Icon(
-
-                    Icons.delete_forever,
-
-                    color:
-                    Colors.red.shade700,
-
-                    size: 70,
-                  ),
-                ),
-
-                const SizedBox(
-                  height: 24,
-                ),
-
-                /// TITLE
-                const Text(
-
-                  "Delete Member?",
-
-                  style: TextStyle(
-
-                    fontSize: 24,
-
-                    fontWeight:
-                    FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(
-                  height: 12,
-                ),
-
-                /// SUBTITLE
-                Text(
-
-                  "This action will permanently remove this member from your gym records.",
-
-                  textAlign:
-                  TextAlign.center,
-
-                  style: TextStyle(
-
-                    color:
-                    Colors.grey.shade600,
-
-                    fontSize: 15,
-                  ),
-                ),
-
-                const SizedBox(
-                  height: 30,
-                ),
-
-                /// BUTTONS
-                Row(
-
-                  children: [
-
-                    /// CANCEL
-                    Expanded(
-
-                      child: SizedBox(
-
-                        height: 56,
-
-                        child:
-                        OutlinedButton(
-
-                          style:
-                          OutlinedButton.styleFrom(
-
-                            shape:
-                            RoundedRectangleBorder(
-
-                              borderRadius:
-                              BorderRadius.circular(
-                                18,
-                              ),
-                            ),
-                          ),
-
-                          onPressed: () {
-
-                            Navigator.pop(
-                              context,
-                            );
-                          },
-
-                          child: const Text(
-                            "Cancel",
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(
-                      width: 14,
-                    ),
-
-                    /// DELETE
-                    Expanded(
-
-                      child: SizedBox(
-
-                        height: 56,
-
-                        child:
-                        ElevatedButton(
-
-                          style:
-                          ElevatedButton.styleFrom(
-
-                            elevation: 0,
-
-                            backgroundColor:
-                            Colors.red,
-
-                            shape:
-                            RoundedRectangleBorder(
-
-                              borderRadius:
-                              BorderRadius.circular(
-                                18,
-                              ),
-                            ),
-                          ),
-
-                          onPressed:
-                          state
-                          is DeleteMemberLoading
-
-                              ? null
-
-                              : () {
-
-                            context
-                                .read<
-                                DeleteMemberCubit>()
-                                .deleteMember(
-
-                              memberId:
-                              memberId,
-                            );
-                          },
-
-                          child:
-                          state
-                          is DeleteMemberLoading
-
-                              ? const SizedBox(
-
-                            height: 22,
-                            width: 22,
-
-                            child:
-                            CircularProgressIndicator(
-                              color:
-                              Colors.white,
-                            ),
-                          )
-
-                              : const Text(
-
-                            "Delete",
-
-                            style: TextStyle(
-
-                              color:
-                              Colors.white,
-
-                              fontWeight:
-                              FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(
-                  height: 10,
+                const SizedBox(height: AppGap.s),
+                AppButton.soft(
+                  'Cancel',
+                  wide: true,
+                  onPressed: working ? null : () => Navigator.pop(context),
                 ),
               ],
             ),
+            children: [
+              _line(Icons.delete_outline_rounded, AppColors.error,
+                  'The member and all their attendance are deleted.'),
+              _line(Icons.key_off_outlined, AppColors.error,
+                  'Their login is deleted too, unless they are in another gym.'),
+              _line(Icons.receipt_long_outlined, AppColors.success,
+                  'Their payments stay in your records.'),
+            ],
           ),
         );
       },
     );
   }
+
+  Widget _line(IconData icon, Color color, String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: AppGap.m),
+            Expanded(child: Text(text, style: AppText.body)),
+          ],
+        ),
+      );
 }

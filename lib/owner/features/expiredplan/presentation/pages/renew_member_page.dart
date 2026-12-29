@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../models/gym_plan_response.dart';
 import '../../../plan/presentation/cubit/plan_cubit.dart';
 import '../../../plan/presentation/cubit/plan_state.dart';
@@ -74,6 +74,7 @@ class _RenewMemberPageState extends State<RenewMemberPage> {
   int? selectedPlanDuration;
   String selectedPaymentMode = 'cash';
   late bool isRejoin;
+  bool _planMissing = false;
 
   final _date = DateFormat('d MMM yyyy');
 
@@ -97,9 +98,7 @@ class _RenewMemberPageState extends State<RenewMemberPage> {
 
   void _submit() {
     if (selectedPlanId.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Please select a plan')));
+      setState(() => _planMissing = true);
       return;
     }
     final cubit = context.read<RenewMemberCubit>();
@@ -123,117 +122,70 @@ class _RenewMemberPageState extends State<RenewMemberPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: BlocConsumer<RenewMemberCubit, RenewMemberState>(
-          listener: (context, state) {
-            if (state is RenewMemberSuccess) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text(state.message)));
-              context.read<ExpiredPlanCubit>().fetchAll();
-              Navigator.pop(context, true);
-            }
-            if (state is RenewMemberError) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: const Color(0xFFDC2626),
-                  content: Text(_clean(state.message)),
-                ),
-              );
-            }
-          },
-          builder: (context, state) {
-            final saving = state is RenewMemberLoading;
-            return Column(
-              children: [
-                const SizedBox(height: 10),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-                    children: [
-                      Text(
-                        isRejoin ? 'Rejoin membership' : 'Renew membership',
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _subtitle(),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      if (widget.allowRejoin) ...[
-                        const SizedBox(height: 16),
-                        _modeChoice(),
-                      ],
-                      _label('Plan'),
-                      _plans(),
-                      _label('Paid by'),
-                      _paymentModes(),
-                      const SizedBox(height: 16),
-                      _preview(),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: FilledButton(
-                      onPressed: saving ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        disabledBackgroundColor: AppColors.primary.withValues(
-                          alpha: .5,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: saving
-                          ? const SizedBox(
-                              height: 22,
-                              width: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              isRejoin ? 'Confirm rejoin' : 'Confirm renewal',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
+    return BlocConsumer<RenewMemberCubit, RenewMemberState>(
+      listener: (context, state) {
+        if (state is! RenewMemberSuccess) return;
+        showAppMessage(context, state.message);
+        context.read<ExpiredPlanCubit>().fetchAll();
+        Navigator.pop(context, true);
+      },
+      builder: (context, state) {
+        // Said here: a message at the bottom of the page is hidden behind this sheet.
+        final problem = _planMissing
+            ? 'Please select a plan'
+            : state is RenewMemberError
+                ? _clean(state.message)
+                : null;
+        return AppSheet(
+          title: isRejoin ? 'Rejoin membership' : 'Renew membership',
+          detail: _subtitle(),
+          bottom: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (problem != null) ...[
+                AppNote.failed(problem),
+                const SizedBox(height: AppGap.m),
               ],
-            );
-          },
-        ),
-      ),
+              AppButton(
+                isRejoin ? 'Confirm rejoin' : 'Confirm renewal',
+                busy: state is RenewMemberLoading,
+                onPressed: _submit,
+              ),
+            ],
+          ),
+          children: [
+            // Renew continues the old cycle, Rejoin starts fresh today.
+            if (widget.allowRejoin) ...[
+              ChoiceCards<bool>(
+                options: const [
+                  (false, 'Renew', 'Continue from the old end date'),
+                  (true, 'Rejoin', 'Start fresh from today'),
+                ],
+                selected: isRejoin,
+                onChanged: (rejoin) => setState(() => isRejoin = rejoin),
+              ),
+              const SizedBox(height: AppGap.l),
+            ],
+            FieldLabel('Plan', child: _plans()),
+            const SizedBox(height: AppGap.l),
+            FieldLabel(
+              'Paid by',
+              child: ChoiceCards<String>(
+                options: const [
+                  ('cash', 'Cash', null),
+                  ('upi', 'UPI', null),
+                  ('bank', 'Bank', null),
+                ],
+                selected: selectedPaymentMode,
+                onChanged: (mode) => setState(() => selectedPaymentMode = mode),
+              ),
+            ),
+            const SizedBox(height: AppGap.l),
+            _preview(),
+          ],
+        );
+      },
     );
   }
 
@@ -251,88 +203,11 @@ class _RenewMemberPageState extends State<RenewMemberPage> {
     return who.isEmpty ? when : '$who  \u00B7  $when';
   }
 
-  Widget _label(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 20, 2, 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textPrimary,
-      ),
-    ),
-  );
-
-  /// Renew (continue the old cycle) or Rejoin (start fresh today).
-  Widget _modeChoice() {
-    Widget option({
-      required bool rejoin,
-      required String title,
-      required String text,
-    }) {
-      final selected = isRejoin == rejoin;
-      return Expanded(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() => isRejoin = rejoin),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.primaryLight : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: selected ? AppColors.primary : AppColors.border,
-                width: selected ? 1.5 : 1,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? AppColors.primary : AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  text,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          option(
-            rejoin: false,
-            title: 'Renew',
-            text: 'Continue from the old end date',
-          ),
-          const SizedBox(width: 10),
-          option(rejoin: true, title: 'Rejoin', text: 'Start fresh from today'),
-        ],
-      ),
-    );
-  }
-
   Widget _plans() {
     return BlocBuilder<PlanCubit, PlanState>(
       builder: (context, state) {
         if (state is PlanDetailsError) {
-          return _note(Icons.cloud_off_rounded, _clean(state.message));
+          return AppNote.failed(_clean(state.message));
         }
         if (state is! PlanDetailsLoaded) {
           return const Padding(
@@ -345,9 +220,9 @@ class _RenewMemberPageState extends State<RenewMemberPage> {
             .where((p) => p.isActive != false)
             .toList();
         if (plans.isEmpty) {
-          return _note(
-            Icons.info_outline_rounded,
+          return const AppNote(
             'No active plans. Add a plan first from Profile or the dashboard.',
+            status: Status.attention,
           );
         }
         return Column(
@@ -366,121 +241,53 @@ class _RenewMemberPageState extends State<RenewMemberPage> {
   Widget _planTile(GymPlan plan) {
     final selected = selectedPlanId == plan.id;
     final months = plan.durationInMonths ?? 1;
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => setState(() {
-          selectedPlanId = plan.id ?? '';
-          selectedPlanDuration = months;
-        }),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.border,
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected ? AppColors.primary : AppColors.hint,
-                size: 22,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      plan.planName ?? 'Plan',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      months == 1 ? '1 month' : '$months months',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                NumberFormat.currency(
-                  locale: 'en_IN',
-                  symbol: '\u20B9',
-                  decimalDigits: 0,
-                ).format(plan.price ?? 0),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: selected ? AppColors.primaryLight : AppColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          side: BorderSide(
+            color: selected ? AppColors.primary : AppColors.border,
+            width: selected ? 1.5 : 1,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _paymentModes() {
-    const modes = [('cash', 'Cash'), ('upi', 'UPI'), ('bank', 'Bank')];
-    return Row(
-      children: [
-        for (var i = 0; i < modes.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: ChoiceChip(
-              label: SizedBox(
-                width: double.infinity,
-                child: Text(modes[i].$2, textAlign: TextAlign.center),
-              ),
-              selected: selectedPaymentMode == modes[i].$1,
-              showCheckmark: false,
-              onSelected: (_) =>
-                  setState(() => selectedPaymentMode = modes[i].$1),
-              selectedColor: AppColors.primaryLight,
-              backgroundColor: Colors.white,
-              labelStyle: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: selectedPaymentMode == modes[i].$1
-                    ? AppColors.primary
-                    : AppColors.textPrimary,
-              ),
-              side: BorderSide(
-                color: selectedPaymentMode == modes[i].$1
-                    ? AppColors.primary
-                    : AppColors.border,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+        clipBehavior: Clip.antiAlias,
+        child: AppListRow(
+          leading: Icon(
+            selected
+                ? Icons.radio_button_checked_rounded
+                : Icons.radio_button_off_rounded,
+            color: selected ? AppColors.primary : AppColors.hint,
           ),
-        ],
-      ],
+          title: plan.planName ?? 'Plan',
+          detail: months == 1 ? '1 month' : '$months months',
+          trailing: Text(
+            NumberFormat.currency(
+              locale: 'en_IN',
+              symbol: '\u20B9',
+              decimalDigits: 0,
+            ).format(plan.price ?? 0),
+            style: AppText.bodyBold,
+          ),
+          onTap: () => setState(() {
+            selectedPlanId = plan.id ?? '';
+            selectedPlanDuration = months;
+            _planMissing = false;
+          }),
+        ),
+      ),
     );
   }
 
   /// The new end date, worked out exactly like the server.
   Widget _preview() {
     if (selectedPlanDuration == null) {
-      return _note(
-        Icons.event_outlined,
+      return const AppNote(
         'Pick a plan to see the new end date.',
+        icon: Icons.event_outlined,
       );
     }
     final p = renewalPeriod(
@@ -501,71 +308,11 @@ class _RenewMemberPageState extends State<RenewMemberPage> {
       why =
           'Added to the old end date (${_date.format(widget.expiryDate!.toLocal())}).';
     }
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFA7F3D0)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.event_available_rounded,
-            color: Color(0xFF16A34A),
-            size: 22,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Active till ${_date.format(p.endsOn)}',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF065F46),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  why,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF047857),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return AppNote(
+      why,
+      title: 'Active till ${_date.format(p.endsOn)}',
+      status: Status.good,
+      icon: Icons.event_available_rounded,
     );
   }
-
-  Widget _note(IconData icon, String text) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Row(
-      children: [
-        Icon(icon, color: AppColors.hint, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }

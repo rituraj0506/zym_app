@@ -114,8 +114,7 @@ Widget renewSheetApp({required DateTime? expiry, bool allowRejoin = false}) => M
           backgroundColor: Colors.black54,
           body: Align(
             alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              height: 740,
+            child: Material(
               child: RenewMemberPage(
                 memberId: 'm7',
                 expiryDate: expiry,

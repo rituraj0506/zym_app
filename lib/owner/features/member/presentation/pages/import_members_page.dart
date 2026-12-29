@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,7 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../../api_serves/member_import_api_service.dart';
 import '../../../../../network/app_error.dart';
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../models/member_import.dart';
 import 'share_logins_page.dart';
 
@@ -95,7 +97,7 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
   Future<void> _saveTemplate() => _do(_Busy.save, () async {
         final saved = await widget.files.save(await MemberImportApiService.template(), _templateName);
         if (saved && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Template saved')));
+          showAppMessage(context, 'Template saved');
         }
       });
 
@@ -125,7 +127,6 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
     return PopScope(
       canPop: _busy != _Busy.import,
       child: Scaffold(
-        backgroundColor: AppColors.background,
         appBar: AppBar(title: const Text('Import members')),
         body: SafeArea(
           child: Center(
@@ -139,20 +140,20 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
   // ---------------------------------------------------------------- 1. choose
 
   Widget _start() => ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, AppGap.xl),
         children: [
           const Text(
             'Add all your current members at once from an Excel or CSV file.',
-            style: TextStyle(fontSize: 14.5, height: 1.4, color: AppColors.textSecondary),
+            style: AppText.body,
           ),
           const SizedBox(height: 16),
           _card('1', 'Get the template', 'An Excel file with your plans in it. Send it to your computer or fill it in on this phone.', [
             Builder(
-              builder: (button) => _outlined(
-                Icons.share_rounded, 'Share template', _Busy.share, () => _shareTemplate(button)),
+              builder: (button) =>
+                  _soft(Icons.share_rounded, 'Share template', _Busy.share, () => _shareTemplate(button)),
             ),
             const SizedBox(height: 8),
-            _outlined(Icons.download_rounded, 'Save to this phone', _Busy.save, _saveTemplate),
+            _soft(Icons.download_rounded, 'Save to this phone', _Busy.save, _saveTemplate),
           ]),
           const SizedBox(height: 12),
           _card('2', 'Fill in your members', 'Name, mobile number, current plan and the date it ends. The payments you already took are not counted again.', const []),
@@ -160,33 +161,32 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
           _card('3', 'Choose the filled file', 'You see every member first. Nothing is saved until you tap Import.', [
             _filled('Choose file', _Busy.check, _choose, icon: Icons.upload_file_rounded),
           ]),
-          if (_error != null) _errorBox(),
+          if (_error != null) ...[const SizedBox(height: AppGap.m), AppNote.failed(_error!)],
         ],
       );
 
-  Widget _card(String number, String title, String text, List<Widget> actions) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: _box(),
+  Widget _card(String number, String title, String text, List<Widget> actions) => AppCard(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              radius: 14,
-              backgroundColor: AppColors.primaryLight,
+            Container(
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              alignment: Alignment.center,
+              decoration:
+                  const BoxDecoration(color: AppColors.primaryLight, shape: BoxShape.circle),
               child: Text(number,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primaryDark)),
+                  style: AppText.detail
+                      .copyWith(fontWeight: FontWeight.w700, color: AppColors.primaryDark)),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppGap.m),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 15.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                  const SizedBox(height: 4),
-                  Text(text, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondary)),
-                  if (actions.isNotEmpty) const SizedBox(height: 12),
+                  Text(title, style: AppText.section),
+                  const SizedBox(height: AppGap.xs),
+                  Text(text, style: AppText.detail),
+                  if (actions.isNotEmpty) const SizedBox(height: AppGap.m),
                   ...actions,
                 ],
               ),
@@ -224,26 +224,26 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
       children: [
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, AppGap.l),
             itemCount: items.length,
             itemBuilder: (_, i) => items[i](),
           ),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          padding: const EdgeInsets.fromLTRB(AppGap.page, 0, AppGap.page, AppGap.m),
           decoration: const BoxDecoration(
             color: Colors.white,
             border: Border(top: BorderSide(color: AppColors.border)),
           ),
           child: Column(
             children: [
-              if (_error != null) _errorBox(),
+              if (_error != null) ...[const SizedBox(height: AppGap.m), AppNote.failed(_error!)],
               const SizedBox(height: 12),
               if (ready.isNotEmpty) ...[
                 _filled('Import ${_members(ready.length)}', _Busy.import, _import),
                 const SizedBox(height: 8),
               ],
-              _outlined(Icons.upload_file_rounded, 'Choose another file', _Busy.check, _choose),
+              _soft(Icons.upload_file_rounded, 'Choose another file', _Busy.check, _choose),
             ],
           ),
         ),
@@ -251,40 +251,22 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
     );
   }
 
-  Widget _summary(int ready, int already, int problems) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: _box(),
-        child: Row(
-          children: [
-            for (final (n, label, color) in [
-              (ready, 'Ready', const Color(0xFF15803D)),
-              (already, 'Already added', AppColors.textPrimary),
-              (problems, 'To correct', problems == 0 ? AppColors.textPrimary : const Color(0xFFB91C1C)),
-            ])
-              Expanded(
-                child: Column(
-                  children: [
-                    Text('$n', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: color)),
-                    const SizedBox(height: 2),
-                    Text(label,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      );
+  Widget _summary(int ready, int already, int problems) => TileGrid(perRow: 3, children: [
+        NumberTile(value: '$ready', label: 'Ready', color: AppColors.success),
+        NumberTile(value: '$already', label: 'Already added'),
+        NumberTile(
+            value: '$problems',
+            label: 'To correct',
+            color: problems == 0 ? AppColors.textPrimary : AppColors.error),
+      ]);
 
   Widget _heading(String title, String text) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        padding: const EdgeInsets.only(top: AppGap.xl, bottom: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-            const SizedBox(height: 2),
-            Text(text, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+            Semantics(header: true, child: Text(title, style: AppText.section)),
+            Text(text, style: AppText.detail),
           ],
         ),
       );
@@ -292,44 +274,45 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
   static String _date(DateTime? d) => d == null ? '' : DateFormat('d MMM yyyy').format(d);
 
   Widget _row(ImportRow r) {
-    const small = TextStyle(fontSize: 12.5, height: 1.4, color: AppColors.textSecondary);
+    const small = AppText.detail;
     final now = DateTime.now();
     final ended = r.end != null && r.end!.isBefore(DateTime(now.year, now.month, now.day));
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: _box(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  r.name.isEmpty ? 'No name' : r.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppGap.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    r.name.isEmpty ? 'No name' : r.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodyBold,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text('Row ${r.row}', style: small),
-            ],
-          ),
-          if (r.mobNo.isNotEmpty) Text(r.mobNo, style: small),
-          for (final p in r.problems)
-            Text(p, style: small.copyWith(color: const Color(0xFFB91C1C), fontWeight: FontWeight.w500)),
-          if (r.status == ImportStatus.ready) ...[
-            Text(
-              '${r.planName}, ${ended ? 'ended on' : 'ends on'} ${_date(r.end)}',
-              style: small.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
+                const SizedBox(width: 8),
+                Text('Row ${r.row}', style: small),
+              ],
             ),
-            Text('Joined on ${_date(r.joining)}', style: small),
-            if (r.known)
-              Text('Already uses GymFlow. They keep their login. Please check the number.',
-                  style: small.copyWith(color: AppColors.primaryDark)),
+            if (r.mobNo.isNotEmpty) Text(r.mobNo, style: small),
+            for (final p in r.problems)
+              Text(p, style: small.copyWith(color: AppColors.error)),
+            if (r.status == ImportStatus.ready) ...[
+              Text(
+                '${r.planName}, ${ended ? 'ended on' : 'ends on'} ${_date(r.end)}',
+                style: small.copyWith(color: AppColors.textPrimary),
+              ),
+              Text('Joined on ${_date(r.joining)}', style: small),
+              if (r.known)
+                Text('Already uses GymFlow. They keep their login. Please check the number.',
+                    style: small.copyWith(color: AppColors.primaryDark)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -345,7 +328,7 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
           Text(
             '${_members(r.added)} added',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            style: AppText.title,
           ),
           const SizedBox(height: 8),
           Text(
@@ -356,7 +339,7 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
               if (r.added > 0) 'Next, send the members their logins so they can use the app.',
             ].join('\n'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.textSecondary),
+            style: AppText.body.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 28),
           if (r.added > 0) ...[
@@ -379,49 +362,22 @@ class _ImportMembersPageState extends State<ImportMembersPage> {
 
   static String _members(int n) => '$n ${n == 1 ? 'member' : 'members'}';
 
-  BoxDecoration _box() => BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      );
-
-  Widget _spinner([Color? color]) => SizedBox.square(
-        dimension: 18,
-        child: CircularProgressIndicator(strokeWidth: 2, color: color),
-      );
-
-  Widget _filled(String label, _Busy? own, VoidCallback onTap, {IconData? icon}) {
+  Widget _filled(String label, _Busy? own, FutureOr<void> Function() onTap, {IconData? icon}) {
     final busy = own != null && _busy == own;
-    return FilledButton.icon(
+    return AppButton(
+      busy ? (own == _Busy.import ? 'Importing' : 'Checking the file') : label,
+      icon: icon,
+      busy: busy,
       onPressed: _busy == null ? onTap : null,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-      icon: busy ? _spinner() : (icon == null ? null : Icon(icon, size: 20)),
-      label: Text(busy ? (own == _Busy.import ? 'Importing' : 'Checking the file') : label),
     );
   }
 
-  Widget _outlined(IconData icon, String label, _Busy own, VoidCallback onTap) => OutlinedButton.icon(
+  Widget _soft(IconData icon, String label, _Busy own, FutureOr<void> Function() onTap) =>
+      AppButton.soft(
+        label,
+        wide: true,
+        icon: icon,
+        busy: _busy == own,
         onPressed: _busy == null ? onTap : null,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(46),
-          side: const BorderSide(color: AppColors.border),
-        ),
-        icon: _busy == own ? _spinner() : Icon(icon, size: 18),
-        label: Text(label),
-      );
-
-  Widget _errorBox() => Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: AppColors.redBg, borderRadius: BorderRadius.circular(12)),
-        child: Row(
-          children: [
-            const Icon(Icons.error_outline_rounded, size: 20, color: Color(0xFFB91C1C)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(_error!, style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFFB91C1C))),
-            ),
-          ],
-        ),
       );
 }

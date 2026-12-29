@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../api_serves/member_api_services.dart';
 import '../../../../../network/app_error.dart';
-import '../../../../../theme/app_colors.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../models/member_response.dart';
 import '../widgets/share_login_sheet.dart';
 
@@ -60,7 +60,7 @@ class _ShareLoginsPageState extends State<ShareLoginsPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+        showAppMessage(context, errorText(e), failed: true);
       }
     }
     if (mounted) setState(() => _sharing = null);
@@ -68,7 +68,6 @@ class _ShareLoginsPageState extends State<ShareLoginsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.background,
         appBar: AppBar(title: const Text('Share logins')),
         body: SafeArea(
           child: Center(
@@ -80,20 +79,25 @@ class _ShareLoginsPageState extends State<ShareLoginsPage> {
   Widget _body() {
     final members = _members;
     if (members == null) {
-      if (_error == null) return const Center(child: CircularProgressIndicator());
-      return _message(Icons.cloud_off_rounded, 'Could not load members', _error!, 'Retry', () {
+      if (_error == null) return const LoadingList(rowHeight: 68, top: AppGap.s);
+      return ErrorView(_error!, title: 'Could not load members', onRetry: () {
         setState(() => _error = null);
         _load();
       });
     }
     if (members.isEmpty) {
-      return _message(Icons.check_circle_rounded, 'All logins shared', 'Every member has a login.', 'Done',
-          () => Navigator.pop(context));
+      return EmptyView(
+        icon: Icons.check_rounded,
+        title: 'All logins shared',
+        text: 'Every member has a login.',
+        action: 'Done',
+        onAction: () => Navigator.pop(context),
+      );
     }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, AppGap.xl),
         itemCount: members.length + 1,
         itemBuilder: (_, i) => i == 0 ? _intro() : _tile(members[i - 1]),
       ),
@@ -101,80 +105,38 @@ class _ShareLoginsPageState extends State<ShareLoginsPage> {
   }
 
   Widget _intro() => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: AppGap.l),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '$_left ${_left == 1 ? 'login' : 'logins'} to share',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 4),
+            Text('$_left ${_left == 1 ? 'login' : 'logins'} to share', style: AppText.title),
+            const SizedBox(height: AppGap.xs),
             const Text(
               "Send each member their own login. Once you open it, the member leaves this list. "
               "To send a login again, open the member's profile.",
-              style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondary),
+              style: AppText.detail,
             ),
           ],
         ),
       );
 
-  Widget _tile(MemberData m) => Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    m.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                  Text(m.mobNo, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
-                ],
-              ),
+  Widget _tile(MemberData m) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: AppCard(
+          padding: EdgeInsets.zero,
+          child: AppListRow(
+            title: m.name,
+            detail: m.mobNo,
+            trailing: AppButton.soft(
+              'Share login',
+              busy: _sharing == m.id,
+              // Not the Future: the button waits for the server, not for the sheet.
+              onPressed: _sharing == null
+                  ? () {
+                      _share(m);
+                    }
+                  : null,
             ),
-            const SizedBox(width: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryLight,
-                foregroundColor: AppColors.primaryDark,
-              ),
-              onPressed: _sharing == null ? () => _share(m) : null,
-              child: _sharing == m.id
-                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Share login'),
-            ),
-          ],
-        ),
-      );
-
-  Widget _message(IconData icon, String title, String text, String action, VoidCallback onTap) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            children: [
-              Icon(icon, size: 52, color: _error == null ? AppColors.success : AppColors.hint),
-              const SizedBox(height: 14),
-              Text(title,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-              const SizedBox(height: 6),
-              Text(text,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary)),
-              const SizedBox(height: 18),
-              FilledButton(onPressed: onTap, child: Text(action)),
-            ],
           ),
         ),
       );

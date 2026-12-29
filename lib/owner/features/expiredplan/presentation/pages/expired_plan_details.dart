@@ -141,38 +141,30 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
   }
 
   void _openRenewOrRejoinSheet(RenewalMember m, {required bool allowRejoin}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) {
-        return MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: context.read<PlanCubit>()..getAllPlans()),
-            BlocProvider(create: (_) => RenewMemberCubit()),
-          ],
-          child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.88,
-            child: RenewMemberPage(
-              memberId: m.id,
-              expiryDate: m.expiryDate?.toLocal(),
-              allowRejoin: allowRejoin,
-              memberName: m.name,
-            ),
-          ),
-        );
-      },
+    final plans = context.read<PlanCubit>()..getAllPlans();
+    showAppSheet<void>(
+      context,
+      builder: (_) => MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: plans),
+          BlocProvider(create: (_) => RenewMemberCubit()),
+        ],
+        child: RenewMemberPage(
+          memberId: m.id,
+          expiryDate: m.expiryDate?.toLocal(),
+          allowRejoin: allowRejoin,
+          memberName: m.name,
+        ),
+      ),
     );
   }
 
-  void _openDeleteSheet(String memberId) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+  void _openDeleteSheet(RenewalMember m) {
+    showAppSheet<void>(
+      context,
       builder: (_) => BlocProvider(
         create: (_) => DeleteMemberCubit(),
-        child: DeleteMemberPage(memberId: memberId),
+        child: DeleteMemberPage(memberId: m.id, memberName: m.name),
       ),
     );
   }
@@ -358,7 +350,7 @@ class _ExpiredMemberDetailsState extends State<ExpiredMemberDetails> {
                   color: AppColors.textSecondary, size: 20),
               onSelected: (v) {
                 if (v == 'call') _call(m.phone);
-                if (v == 'delete') _openDeleteSheet(m.id);
+                if (v == 'delete') _openDeleteSheet(m);
               },
               itemBuilder: (_) => [
                 if (hasPhone)

@@ -203,7 +203,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.textContaining('Quarterly').last);
       await t.pumpAndSettle();
-      await t.tap(find.text('Save Member'));
+      await t.tap(find.text('Save member'));
       await t.pumpAndSettle();
       expect(find.text('This number already uses GymFlow'), findsOneWidget);
       expect(find.textContaining('9876543210'), findsWidgets);
@@ -226,7 +226,7 @@ void main() {
       await t.pumpAndSettle();
       expect(s.calls.length, 1);
       expect(cubit.state, isNot(isA<AddMemberLoading>()));
-      expect(find.text('Save Member'), findsOneWidget);
+      expect(find.text('Save member'), findsOneWidget);
     });
   });
 }
