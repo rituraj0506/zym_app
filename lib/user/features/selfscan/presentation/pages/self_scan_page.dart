@@ -5,8 +5,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../../network/app_error.dart';
 import '../../../../../api_serves/self_attendance_api_service.dart';
-import '../../../../../theme/app_colors.dart';
 import '../../../../../utils/location_helper.dart';
+import '../../../../../widgets/ui.dart';
+import '../../../home/presentation/widgets/milestone_badge.dart';
 import '../../scan_voice.dart';
 import '../../self_scan_logic.dart';
 
@@ -39,6 +40,8 @@ class _SelfScanPageState extends State<SelfScanPage> {
   bool _canRetry = true;
   String? _locationProblem; // LocationProblem.type, for the settings button
   bool _marked = false;
+  int? _visits; // how many with this one, after a check-in
+  bool _milestone = false;
 
   @override
   void initState() {
@@ -97,10 +100,13 @@ class _SelfScanPageState extends State<SelfScanPage> {
     final timeIso = type == "check-out" ? att["checkOutTime"] : att["checkInTime"];
     String time = "";
     try {
-      time = DateFormat("hh:mm a").format(DateTime.parse(timeIso.toString()).toLocal());
+      time = DateFormat("h:mm a").format(DateTime.parse(timeIso.toString()).toLocal());
     } catch (_) {}
 
+    final visits = res["data"]?["visits"];
     setState(() {
+      _visits = visits is Map ? visits["total"] as int? : null;
+      _milestone = visits is Map && visits["isMilestone"] == true;
       _marked = true;
       _stage = _Stage.success;
       _title = type == "check-out" ? "Checked out" : "Checked in";
@@ -141,7 +147,8 @@ class _SelfScanPageState extends State<SelfScanPage> {
         appBar: AppBar(
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
-          title: const Text("Scan Gym QR"),
+          title: const Text("Scan gym QR",
+              style: TextStyle(color: Colors.white)),
           leading: IconButton(
             icon: const Icon(Icons.close_rounded),
             onPressed: _stage == _Stage.checking ? null : () => Navigator.pop(context, _marked),
@@ -209,58 +216,92 @@ class _SelfScanPageState extends State<SelfScanPage> {
 
   Widget _resultView() {
     final ok = _stage == _Stage.success;
-    return Container(
-      color: Colors.white,
-      width: double.infinity,
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            ok ? Icons.check_circle_rounded : Icons.error_rounded,
-            size: 96,
-            color: ok ? AppColors.success : AppColors.error,
-          ),
-          const SizedBox(height: 20),
-          Text(
-            _title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            _message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16, color: AppColors.textSecondary, height: 1.4),
-          ),
-          const SizedBox(height: 32),
-          if (!ok && _locationProblem == "denied-forever")
-            _button("Open Settings", LocationHelper.openSettings, outlined: true),
-          if (!ok && _locationProblem == "service-off")
-            _button("Turn on Location", LocationHelper.openLocationSettings, outlined: true),
-          if (!ok && _canRetry) _button("Scan Again", _retry),
-          _button("Done", () => Navigator.pop(context, _marked), outlined: !ok && _canRetry),
-        ],
+    final again = !ok && _canRetry;
+    return ColoredBox(
+      color: AppColors.background,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppGap.xl),
+                  child: Column(
+                    children: [
+                      if (ok && _milestone && _visits != null)
+                        _Popping(child: MilestoneBadge(_visits!, earned: true, size: 140))
+                      else
+                        Icon(
+                          ok ? Icons.check_circle_rounded : Icons.error_rounded,
+                          size: 88,
+                          color: ok ? AppColors.success : AppColors.error,
+                        ),
+                      const SizedBox(height: AppGap.page),
+                      Text(_title, textAlign: TextAlign.center, style: AppText.title),
+                      const SizedBox(height: AppGap.s),
+                      Text(_message,
+                          textAlign: TextAlign.center,
+                          style: AppText.body.copyWith(color: AppColors.textSecondary)),
+                      if (ok && _visits != null) ...[
+                        const SizedBox(height: AppGap.l),
+                        Text(
+                            _milestone
+                                ? 'Visit $_visits: you earned a new badge!'
+                                : 'Visit $_visits',
+                            textAlign: TextAlign.center,
+                            style: AppText.section.copyWith(color: AppColors.primaryDark)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.s, AppGap.page, AppGap.l),
+              child: Column(
+                children: [
+                  if (!ok && _locationProblem == "denied-forever") ...[
+                    const AppButton.soft("Open settings",
+                        wide: true, onPressed: LocationHelper.openSettings),
+                    const SizedBox(height: AppGap.s),
+                  ],
+                  if (!ok && _locationProblem == "service-off") ...[
+                    const AppButton.soft("Turn on location",
+                        wide: true, onPressed: LocationHelper.openLocationSettings),
+                    const SizedBox(height: AppGap.s),
+                  ],
+                  if (again) ...[
+                    AppButton("Scan again", onPressed: () => _retry().ignore()),
+                    const SizedBox(height: AppGap.s),
+                    AppButton.soft("Done", wide: true, onPressed: _close),
+                  ] else
+                    AppButton("Done", onPressed: _close),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _button(String label, VoidCallback? onTap, {bool outlined = false}) {
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-    final child = Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600));
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SizedBox(
-        width: double.infinity,
-        height: 50,
-        child: outlined
-            ? OutlinedButton(onPressed: onTap, style: OutlinedButton.styleFrom(shape: shape), child: child)
-            : FilledButton(
-                onPressed: onTap,
-                style: FilledButton.styleFrom(backgroundColor: AppColors.primary, shape: shape),
-                child: child,
-              ),
-      ),
+  void _close() => Navigator.pop(context, _marked);
+}
+
+/// A short "pop" when a badge is earned; still for people who turned animations off.
+class _Popping extends StatelessWidget {
+  final Widget child;
+  const _Popping({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.3, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.elasticOut,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: child,
     );
   }
 }

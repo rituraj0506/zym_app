@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zymmanagement/user/features/home/presentation/cubit/user_dashboard_cubit.dart';
 import 'package:zymmanagement/user/features/home/presentation/pages/user_home_page.dart';
+import 'package:zymmanagement/user/features/profile/presentation/cubit/user_profile_cubit.dart';
 import 'package:zymmanagement/user/features/profile/presentation/pages/user_profile_page.dart';
 import 'package:zymmanagement/user/user_bottom_navbar.dart';
 import '../theme/app_colors.dart';
@@ -8,7 +11,9 @@ import 'features/gyms/member_screens.dart';
 import 'features/selfscan/presentation/pages/self_scan_page.dart';
 
 class DashboardContainer extends StatefulWidget {
-  const DashboardContainer({super.key});
+  /// The Home tab; tests give one with their own clock.
+  final Widget home;
+  const DashboardContainer({super.key, this.home = const UserHomePage()});
 
   @override
   State<DashboardContainer> createState() => _DashboardContainerState();
@@ -29,11 +34,8 @@ class _DashboardContainerState extends State<DashboardContainer> {
     });
   }
 
-  final List<Widget> screens = [
-    const UserHomePage(),
-    const UserProfilePage(),
-
-  ];
+  /// Both tabs stay as they were left. Profile is made when it is first opened.
+  bool _profileOpened = false;
 
   /// Centre button: scan the gym's attendance QR. Always visible, on every tab,
   /// even if the dashboard didn't load.
@@ -48,8 +50,16 @@ class _DashboardContainerState extends State<DashboardContainer> {
   }
 
   void onTabTapped(int index) {
+    if (index == selectedIndex) return;
+    // The data on the screen stays until the new data comes. A new Profile loads itself.
+    if (index == 0) {
+      context.read<UserDashboardCubit>().fetchUserDashboard(forceRefresh: true).ignore();
+    } else if (_profileOpened) {
+      context.read<UserProfileCubit>().getUserProfile().ignore();
+    }
     setState(() {
       selectedIndex = index;
+      if (index == 1) _profileOpened = true;
     });
   }
 
@@ -91,15 +101,19 @@ class _DashboardContainerState extends State<DashboardContainer> {
             Navigator.of(context).pop();
           }
         } else {
-          setState(() {
-            selectedIndex = 0;
-          });
+          onTabTapped(0);
         }
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
 
-        body: screens[selectedIndex],
+        body: IndexedStack(
+          index: selectedIndex,
+          children: [
+            widget.home,
+            if (_profileOpened) const UserProfilePage(),
+          ],
+        ),
 
         floatingActionButton: GestureDetector(
           onTap: openSelfScan,

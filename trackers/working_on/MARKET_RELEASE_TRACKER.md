@@ -433,3 +433,11 @@ Backend is deployed before the app each time. Tests use the in-memory database, 
   - **Changed on purpose in an old test:** a check-in makes one database query more (the count for the badge, answered from an index).
   - **Not checked:** the live server.
 - 29 Dec 2026: 4.4 part 1 pushed (backend `758a7ac`), with the "UNISEX FITNESS GYM & HEALTH CENTER" line removed from every receipt (owner's decision).
+  - **Live server checked** (29 Dec 2026, after the push): the new routes answer and ask for a login.
+- 29 Dec 2026: Step 4.4, part 2 built as planned: member's Home, all visits, weekly goal, scan result.
+  - **App:** Home rewritten (`user_home_page.dart`), new `visits_page.dart`, `month_calendar.dart`, `milestone_badge.dart`, `weekly_goal_sheet.dart`, `visits_api_service.dart`. `self_scan_button.dart` removed; its place is today's card.
+  - **Decided while building:** a plan that ends (from 7 days before) moves up under today's card; "Message gym" needs the owner's mobile and is left out without it. Weeks in a row show from 2 on. A visit closed by the server at night shows only the time in. Yesterday's data saved on the phone is not shown as today's visit, and Home loads again when the app comes back on another day.
+  - **Found while building and corrected:** a refresh replaced the whole Home with grey cards; it now stays until the new data comes. After Profile was opened, or another gym chosen, new messages no longer updated the bell.
+  - **Tests:** new `member_home_look_test.dart` 54: twelve states at 320 wide with 1.3x text and at 390, an older server's answer, nothing left of the last gym. App 723 pass, only the old template counter test fails. Analyzer: 13, nothing new.
+  - **Changed on purpose in old tests:** the test of the removed scan button is gone; the scan in `scan_voice_test.dart` moved to `screens/scan_helper.dart`.
+  - **Not checked:** a real phone (camera, WhatsApp, the badge's animation), an Android build. Bottom bar, exit question, notifications and profile still have the old layout (part 3).

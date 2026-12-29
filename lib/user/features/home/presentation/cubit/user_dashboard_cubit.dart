@@ -57,8 +57,9 @@ class UserDashboardCubit
 
           emit(UserDashboardLoading());
         }
-      } else {
+      } else if (userDashboardResponse == null) {
 
+        // With data on the screen it stays there until the new data comes.
         emit(UserDashboardLoading());
       }
 

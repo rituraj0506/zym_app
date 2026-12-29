@@ -7,15 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:zymmanagement/network/dio_client.dart';
 import 'package:zymmanagement/user/features/selfscan/presentation/pages/self_scan_page.dart';
 import 'package:zymmanagement/user/features/selfscan/presentation/widgets/scan_voice_switch.dart';
 import 'package:zymmanagement/user/features/selfscan/scan_voice.dart';
 
-const gymQr = 'zym:1:65a1b2c3d4e5f60718293a4b:2:AbCdEfGhIjKlMnOpQrStUv';
+import 'screens/scan_helper.dart';
 
 class FakeServer implements HttpClientAdapter {
   final Map<String, dynamic> body;
@@ -103,36 +101,8 @@ void main() {
   });
 
   group('the scan page', () {
-    /// Scans the gym's QR; the server answers [body].
-    Future<void> scan(WidgetTester tester, Map<String, dynamic> body, {int status = 200}) async {
-      messenger.setMockMethodCallHandler(
-          const MethodChannel('dev.steenbakker.mobile_scanner/scanner/method'), (call) async => null);
-      for (final name in ['event', 'deviceOrientation']) {
-        messenger.setMockMethodCallHandler(
-            MethodChannel('dev.steenbakker.mobile_scanner/scanner/$name'), (call) async => null);
-      }
-      messenger.setMockMethodCallHandler(const MethodChannel('flutter.baseflow.com/geolocator'), (call) async {
-        return switch (call.method) {
-          'isLocationServiceEnabled' => true,
-          'checkPermission' => 3, // always
-          'getCurrentPosition' => {
-              'latitude': 28.6, 'longitude': 77.2, 'accuracy': 5.0, 'is_mocked': false,
-              'timestamp': DateTime.now().millisecondsSinceEpoch,
-            },
-          _ => null,
-        };
-      });
-      DioClient.dio.httpClientAdapter = FakeServer(body, status);
-      await tester.pumpWidget(const MaterialApp(home: SelfScanPage()));
-      await tester.pump();
-      final camera = tester.widget<MobileScanner>(find.byType(MobileScanner));
-      camera.onDetect!(const BarcodeCapture(barcodes: [Barcode(rawValue: gymQr)]));
-      for (var i = 0; i < 50 && find.text('Done').evaluate().isEmpty; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-        await tester.pump(const Duration(milliseconds: 10));
-      }
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    Future<void> scan(WidgetTester tester, Map<String, dynamic> body, {int status = 200}) =>
+        scanGymQr(tester, const MaterialApp(home: SelfScanPage()), FakeServer(body, status));
 
     Map<String, dynamic> marked(String type) => {
           "success": true,

@@ -1,1669 +1,433 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:shimmer/shimmer.dart';
 
+import '../../../../../utils/support_helper.dart';
+import '../../../../../widgets/ui.dart';
 import '../../../../api_service/fcm_service.dart';
-import 'package:zymmanagement/user/features/notification/presentation/cubit/user_notification_cubit.dart';
-import 'package:zymmanagement/user/features/notification/presentation/cubit/user_notification_state.dart';
-import 'package:zymmanagement/user/features/notification/presentation/pages/user_notifications_page.dart';
-import 'package:zymmanagement/user/model/user_dashboard_response.dart';
+import '../../../../model/user_dashboard_response.dart';
+import '../../../gyms/member_screens.dart';
+import '../../../notification/presentation/cubit/user_notification_cubit.dart';
+import '../../../notification/presentation/cubit/user_notification_state.dart';
+import '../../../notification/presentation/pages/user_notifications_page.dart';
+import '../../../selfscan/presentation/pages/self_scan_page.dart';
 import '../cubit/user_dashboard_cubit.dart';
 import '../cubit/user_dashboard_state.dart';
-import '../../../selfscan/presentation/widgets/self_scan_button.dart';
-import '../../../gyms/member_screens.dart';
-import 'package:zymmanagement/utils/photo_config.dart'; // PHOTO: off for now
+import '../widgets/milestone_badge.dart';
+import '../widgets/month_calendar.dart';
+import '../widgets/weekly_goal_sheet.dart';
+import 'visits_page.dart';
+
+/// From this many days before the end, Home offers to message the gym.
+const _endingDays = 7;
 
 class UserHomePage extends StatefulWidget {
-  const UserHomePage({super.key});
+  /// The clock; tests set their own.
+  final DateTime Function() now;
+  const UserHomePage({super.key, this.now = DateTime.now});
 
   @override
   State<UserHomePage> createState() => _UserHomePageState();
 }
 
-class _UserHomePageState extends State<UserHomePage> {
+class _UserHomePageState extends State<UserHomePage> with WidgetsBindingObserver {
+  late final _dashboard = context.read<UserDashboardCubit>();
+  late final _notifications = context.read<UserNotificationCubit>();
+
+  // One object, so [dispose] can tell it from the one of a newer Home.
+  late final _onMessage = _refresh;
+
   @override
   void initState() {
     super.initState();
-
-    context.read<UserDashboardCubit>().fetchUserDashboard();
-    context.read<UserNotificationCubit>().fetchNotifications();
-
-    // Real-time badge & dashboard update when notification arrives while app is open
-    FCMService.onNotificationReceived = () {
-      if (mounted) {
-        context.read<UserNotificationCubit>().fetchNotifications(isRefresh: true);
-        context.read<UserDashboardCubit>().fetchUserDashboard(forceRefresh: true);
-      }
-    };
+    WidgetsBinding.instance.addObserver(this);
+    _dashboard.fetchUserDashboard();
+    _notifications.fetchNotifications();
+    FCMService.onNotificationReceived = _onMessage;
   }
 
   @override
   void dispose() {
-    FCMService.onNotificationReceived = null;
+    WidgetsBinding.instance.removeObserver(this);
+    // After choosing another gym the new Home starts before this one ends.
+    if (identical(FCMService.onNotificationReceived, _onMessage)) {
+      FCMService.onNotificationReceived = null;
+    }
     super.dispose();
   }
 
-  bool _isTablet(BuildContext context) {
-    return MediaQuery.of(context).size.width >= 600;
+  /// Left open since yesterday: today's card and the calendar are out of date.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final data = _dashboard.userDashboardResponse?.data;
+    if (state == AppLifecycleState.resumed && data != null && !_isFromToday(data)) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([
+      _dashboard.fetchUserDashboard(forceRefresh: true),
+      _notifications.fetchNotifications(isRefresh: true),
+    ]);
+  }
+
+  /// What was saved on the phone can be from another day. The gym's day is India's.
+  bool _isFromToday(MemberDetailsData data) =>
+      data.today == null ||
+      data.today ==
+          DateFormat('yyyy-MM-dd')
+              .format(widget.now().toUtc().add(const Duration(hours: 5, minutes: 30)));
+
+  Future<void> _scan() async {
+    final marked = await Navigator.push<bool>(
+        context, MaterialPageRoute(builder: (_) => const SelfScanPage()));
+    if (marked == true && mounted) refreshAfterScan(context).ignore();
+  }
+
+  Future<void> _changeGoal(int goal) async {
+    if (!await showWeeklyGoalSheet(context, goal) || !mounted) return;
+    showAppMessage(context, 'Weekly goal saved');
+    _dashboard.fetchUserDashboard(forceRefresh: true).ignore();
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isTablet = _isTablet(context);
-    final double screenWidth = MediaQuery.of(context).size.width;
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
         child: BlocBuilder<UserDashboardCubit, UserDashboardState>(
-          builder: (context, state) {
-            /// LOADING STATE (Sleek Shimmer Skeleton)
-            if (state is UserDashboardLoading) {
-              return _buildSkeletonLoader(isTablet);
-            }
-
-            /// ERROR STATE
-            if (state is UserDashboardError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFEE2E2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.cloud_off_rounded,
-                          color: Color(0xFFDC2626),
-                          size: 36,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        state.message,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          context
-                              .read<UserDashboardCubit>()
-                              .fetchUserDashboard(forceRefresh: true);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6C63FF),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        icon: const Icon(Icons.refresh_rounded, size: 20),
-                        label: const Text(
-                          "Try Again",
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            /// LOADED STATE
-            if (state is UserDashboardLoaded) {
-              final data = state.userDashboardData.data;
-              final member = data?.member;
-              final plan = data?.plan;
-              final gym = data?.gym;
-              final todayAttendance = data?.todayAttendance;
-              final attendance = data?.attendanceSummary;
-
-              final int presentDays = attendance?.presentDays ?? 0;
-              final int absentDays = attendance?.absentDays ?? 0;
-              final int totalDays = attendance?.totalDaysCurrentMonth ?? 0;
-              final double successPercentage =
-                  totalDays == 0 ? 0.0 : (presentDays / totalDays).clamp(0.0, 1.0);
-
-              return RefreshIndicator(
-                color: const Color(0xFF6C63FF),
-                onRefresh: () async {
-                  await Future.wait([
-                    context
-                        .read<UserDashboardCubit>()
-                        .fetchUserDashboard(forceRefresh: true),
-                    context
-                        .read<UserNotificationCubit>()
-                        .fetchNotifications(isRefresh: true),
-                  ]);
-                },
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isTablet ? 32 : 18,
-                    vertical: isTablet ? 24 : 16,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: isTablet ? 720 : screenWidth,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          /// 1. TOP HEADER (Avatar, Greeting, Notification Bell)
-                          _buildTopHeader(context, member, gym, data, isTablet),
-
-                          const SizedBox(height: 18),
-
-                          /// SELF CHECK-IN: member scans the QR fixed at the gym
-                          SelfScanButton(
-                            isTablet: isTablet,
-                            onMarked: () => refreshAfterScan(context).ignore(),
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          /// 2. TODAY'S CHECK-IN STATUS BAR (Clean, no redundant QR button)
-                          _buildTodayStatusBar(todayAttendance, isTablet),
-
-                          const SizedBox(height: 18),
-
-                          /// 3. DIGITAL MEMBERSHIP VIP PASS CARD (Clean, no redundant QR button)
-                          _buildDigitalMembershipCard(
-                            member,
-                            plan,
-                            gym,
-                            isTablet,
-                            onTap: () => _showMembershipDetailsSheet(context, data),
-                          ),
-
-                          const SizedBox(height: 22),
-
-                          /// 4. ATTENDANCE & PUNCTUALITY CARD (Overflow-free layout)
-                          _buildAttendanceCard(
-                            presentDays: presentDays,
-                            absentDays: absentDays,
-                            totalDays: totalDays,
-                            successPercentage: successPercentage,
-                            isTablet: isTablet,
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          /// 5. QUICK ACTIONS SECTION (Overflow-free, no duplicate QR card)
-                          _buildQuickActions(context, data, isTablet),
-
-                          const SizedBox(height: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            return const SizedBox.shrink();
+          builder: (context, state) => switch (state) {
+            UserDashboardLoaded() => _page(state.userDashboardData.data),
+            UserDashboardError() => ErrorView(
+                state.message, title: "Couldn't load your home page", onRetry: _refresh),
+            _ => const LoadingList(first: 170, rows: 4, rowHeight: 120, top: 80),
           },
         ),
       ),
     );
   }
 
-  /// -------------------------------------------------------------
-  /// 1. TOP HEADER
-  /// -------------------------------------------------------------
-  Widget _buildTopHeader(
-    BuildContext context,
-    Member? member,
-    Gym? gym,
-    MemberDetailsData? data,
-    bool isTablet,
-  ) {
-    final String name = member?.name?.trim() ?? "Member";
-    final String firstName = name.split(" ").first;
-    final String photo = member?.profilePhoto ?? "";
-    final bool hasPhoto = showPhoto(photo);
+  Widget _page(MemberDetailsData? data) {
+    final visits = data?.visits;
+    final today = DateTime.tryParse(data?.today ?? '');
+    final daysLeft = data?.plan?.daysLeft;
+    final ending = daysLeft != null && daysLeft <= _endingDays;
+    final plan = data?.plan == null ? null : _PlanCard(data!, ending: ending);
+    final fresh = data != null && _isFromToday(data);
 
-    String initials = "M";
-    if (name.isNotEmpty) {
-      final parts = name.split(" ").where((p) => p.isNotEmpty).toList();
-      if (parts.length >= 2) {
-        initials = "${parts[0][0]}${parts[1][0]}".toUpperCase();
-      } else if (parts.isNotEmpty) {
-        initials = parts[0][0].toUpperCase();
-      }
-    }
-
-    return Row(
-      children: [
-        /// Avatar with subtle border
-        Container(
-          height: isTablet ? 56 : 48,
-          width: isTablet ? 56 : 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6C63FF), Color(0xFF8B5CF6)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.25),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            image: hasPhoto
-                ? DecorationImage(
-                    image: NetworkImage(photo.replaceAll("127.0.0.1", "10.0.2.2")),
-                    fit: BoxFit.cover,
-                  )
-                : null,
-          ),
-          child: !hasPhoto
-              ? Center(
-                  child: Text(
-                    initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: isTablet ? 20 : 17,
-                    ),
-                  ),
-                )
-              : null,
-        ),
-
-        const SizedBox(width: 14),
-
-        /// Name & Gym Name
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Hello, $firstName 👋",
-                style: TextStyle(
-                  fontSize: isTablet ? 24 : 19,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
-                  letterSpacing: -0.3,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                gym?.gymName ?? "Fitness Center",
-                style: TextStyle(
-                  fontSize: isTablet ? 14 : 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(width: 8),
-
-        /// Notification Bell with Badge
-        Container(
-          height: isTablet ? 48 : 42,
-          width: isTablet ? 48 : 42,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: const Color(0xFFE2E8F0),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Stack(
-            children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const UserNotificationsPage(),
-                    ),
-                  );
-                  if (context.mounted) {
-                    context
-                        .read<UserNotificationCubit>()
-                        .fetchNotifications(isRefresh: true);
-                  }
-                },
-                child: const Center(
-                  child: Icon(
-                    Icons.notifications_none_rounded,
-                    color: Color(0xFF334155),
-                    size: 24,
-                  ),
-                ),
-              ),
-              BlocBuilder<UserNotificationCubit, UserNotificationState>(
-                builder: (context, notifState) {
-                  final int unreadCount =
-                      notifState is UserNotificationLoaded ? notifState.unreadCount : 0;
-
-                  if (unreadCount <= 0) return const SizedBox.shrink();
-
-                  return Positioned(
-                    right: 8,
-                    top: 8,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 16,
-                        minHeight: 16,
-                      ),
-                      child: Center(
-                        child: Text(
-                          unreadCount > 9 ? "9+" : "$unreadCount",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.bold,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// -------------------------------------------------------------
-  /// 2. TODAY'S CHECK-IN STATUS BAR (No duplicate QR button)
-  /// -------------------------------------------------------------
-  Widget _buildTodayStatusBar(
-    TodayAttendance? todayAttendance,
-    bool isTablet,
-  ) {
-    final bool isCheckedIn = todayAttendance?.checkedIn == true;
-
-    String checkInTimeStr = "";
-    if (isCheckedIn && todayAttendance?.checkInTime != null) {
-      try {
-        final parsed = DateTime.parse(todayAttendance!.checkInTime!).toLocal();
-        checkInTimeStr = DateFormat("hh:mm a").format(parsed);
-      } catch (_) {}
-    }
-
-    if (isCheckedIn) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFECFDF5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFA7F3D0)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: Color(0xFF10B981),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_rounded,
-                color: Colors.white,
-                size: 16,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        // Room under the last card for the round scan button
+        padding: const EdgeInsets.fromLTRB(AppGap.page, AppGap.l, AppGap.page, 48),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    "Checked in Today",
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF065F46),
-                    ),
+                  PageHeader(
+                    'Hello${_firstName(data?.member?.name)}',
+                    detail: data?.gym?.gymName ?? '',
+                    actions: const [_Bell()],
                   ),
-                  if (checkInTimeStr.isNotEmpty)
-                    Text(
-                      "Time: $checkInTimeStr • Keep up the momentum!",
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF047857),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  const SizedBox(height: AppGap.l),
+                  _TodayCard(fresh ? data.todayAttendance : null, onScan: _scan),
+                  // A plan that ends comes before the rest.
+                  if (plan != null && ending) ...[const SizedBox(height: AppGap.m), plan],
+                  if (visits != null) ...[
+                    const SizedBox(height: AppGap.m),
+                    _WeekCard(visits, onChange: () => _changeGoal(visits.weeklyGoal)),
+                  ],
+                  if (plan != null && !ending) ...[const SizedBox(height: AppGap.m), plan],
+                  if (visits != null && today != null) ...[
+                    const SizedBox(height: AppGap.s),
+                    _month(visits, today),
+                  ],
+                  if (visits != null) ...[
+                    const SizedBox(height: AppGap.s),
+                    const SectionTitle('Badges'),
+                    _BadgesCard(visits),
+                  ],
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFD1FAE5),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                "Present 💪",
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF047857),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDDD6FE)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: const BoxDecoration(
-              color: Color(0xFF6C63FF),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.access_time_filled_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Not checked in yet today",
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF4C1D95),
-                  ),
-                ),
-                Text(
-                  "Tap Scan Gym QR above to check in at the gym",
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Color(0xFF6D28D9),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
           ),
         ],
       ),
     );
   }
 
-  /// -------------------------------------------------------------
-  /// 3. DIGITAL MEMBERSHIP VIP PASS CARD (No duplicate QR button)
-  /// -------------------------------------------------------------
-  Widget _buildDigitalMembershipCard(
-    Member? member,
-    Plan? plan,
-    Gym? gym,
-    bool isTablet, {
-    VoidCallback? onTap,
-  }) {
-    final String status = (member?.memberStatus ?? "active").toUpperCase();
-    final bool isActive = status == "ACTIVE";
-
-    String expiryText = "No Expiry";
-    IconData expiryIcon = Icons.timer_outlined;
-    if (plan?.expiryDate != null) {
-      final expLocal = plan!.expiryDate!.toLocal();
-      final formatted = DateFormat("dd MMM yyyy").format(expLocal);
-
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final expDay = DateTime(expLocal.year, expLocal.month, expLocal.day);
-      final int daysLeft = expDay.difference(today).inDays;
-
-      if (daysLeft < 0) {
-        expiryText = "Expired on $formatted";
-        expiryIcon = Icons.error_outline_rounded;
-      } else if (daysLeft == 0) {
-        expiryText = "Expires Today!";
-        expiryIcon = Icons.alarm_rounded;
-      } else if (daysLeft == 1) {
-        expiryText = "Exp: $formatted (1 day left)";
-        expiryIcon = Icons.access_time_rounded;
-      } else {
-        expiryText = "Exp: $formatted ($daysLeft days left)";
-        expiryIcon = Icons.timer_outlined;
-      }
-    }
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isTablet ? 28 : 22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF4F46E5), // Indigo
-            Color(0xFF7C3AED), // Violet
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+  Widget _month(Visits visits, DateTime today) {
+    void open() => Navigator.push(
+        context, MaterialPageRoute<void>(builder: (_) => VisitsPage(today: today)));
+    final days = {for (final d in visits.daysThisMonth) DateTime.parse(d).day};
+    return Column(
+      children: [
+        SectionTitle(DateFormat('MMMM').format(today),
+            detail: _visits(days.length), action: 'All visits', onAction: open),
+        AppCard(
+          onTap: open,
+          child: MonthCalendar(month: today, visited: days, today: today),
         ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          /// Card Top Row: Gym Brand & Status Pill
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.fitness_center_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        (gym?.gymName ?? "ZYMFLOW PASS").toUpperCase(),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.95),
-                          fontWeight: FontWeight.w800,
-                          fontSize: isTablet ? 15 : 13,
-                          letterSpacing: 1.1,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? const Color(0xFF10B981).withValues(alpha: 0.25)
-                      : const Color(0xFFEF4444).withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isActive
-                        ? const Color(0xFF34D399).withValues(alpha: 0.6)
-                        : const Color(0xFFF87171).withValues(alpha: 0.6),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      height: 6,
-                      width: 6,
-                      decoration: BoxDecoration(
-                        color: isActive ? const Color(0xFF34D399) : const Color(0xFFF87171),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      status,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: isTablet ? 12 : 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+      ],
+    );
+  }
 
-          SizedBox(height: isTablet ? 24 : 18),
-
-          /// Plan Name & Price Tag
-          Text(
-            plan?.planName ?? "General Membership",
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: isTablet ? 26 : 22,
-              letterSpacing: -0.3,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            member?.name ?? "",
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: isTablet ? 15 : 13.5,
-              fontWeight: FontWeight.w500,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-
-          SizedBox(height: isTablet ? 24 : 18),
-
-          /// Card Bottom Row: Expiry badge (full width, overflow-proof)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  expiryIcon,
-                  color: Colors.white.withValues(alpha: 0.9),
-                  size: 16,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    expiryText,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: isTablet ? 13 : 12,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+  static String _firstName(String? name) {
+    final first = (name ?? '').trim().split(RegExp(r'\s+')).first;
+    return first.isEmpty ? '' : ', $first';
+  }
 }
 
-  /// -------------------------------------------------------------
-  /// 4. ATTENDANCE & PUNCTUALITY CARD (Overflow-free)
-  /// -------------------------------------------------------------
-  Widget _buildAttendanceCard({
-    required int presentDays,
-    required int absentDays,
-    required int totalDays,
-    required double successPercentage,
-    required bool isTablet,
-  }) {
-    final String currentMonth = DateFormat("MMMM yyyy").format(DateTime.now());
+String _visits(int n) => n == 1 ? '1 visit' : '$n visits';
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isTablet ? 24 : 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+class _Bell extends StatelessWidget {
+  const _Bell();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<UserNotificationCubit, UserNotificationState>(
+      builder: (context, state) {
+        final cubit = context.read<UserNotificationCubit>();
+        final unread = cubit.unreadCount;
+        return IconButton.outlined(
+          tooltip: unread == 0 ? 'Notifications' : 'Notifications, $unread new',
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.card,
+            foregroundColor: AppColors.textPrimary,
+            side: const BorderSide(color: AppColors.border),
+            fixedSize: const Size.square(48),
           ),
+          onPressed: () async {
+            await Navigator.push(context,
+                MaterialPageRoute<void>(builder: (_) => const UserNotificationsPage()));
+            await cubit.fetchNotifications(isRefresh: true);
+          },
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            backgroundColor: AppColors.error,
+            label: Text(unread > 9 ? '9+' : '$unread', textScaler: TextScaler.noScaling),
+            child: const Icon(Icons.notifications_none_rounded),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Today's visit and the scan that starts or ends it.
+class _TodayCard extends StatelessWidget {
+  final TodayAttendance? visit;
+  final VoidCallback onScan;
+  const _TodayCard(this.visit, {required this.onScan});
+
+  static String? _time(String? iso) {
+    final time = DateTime.tryParse(iso ?? '');
+    return time == null ? null : DateFormat('h:mm a').format(time.toLocal());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final from = _time(visit?.checkInTime);
+    final to = _time(visit?.checkOutTime);
+    final isIn = visit?.checkedIn == true;
+    final done = isIn && to != null;
+
+    final (title, text) = !isIn
+        ? ('Not checked in yet', 'Scan the QR at your gym when you arrive.')
+        : done
+            ? ('Done for today', from == null ? 'Out at $to' : 'In at $from, out at $to')
+            : (from == null ? "You're in" : 'In since $from', 'Scan again when you leave.');
+
+    return MainCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppText.title.copyWith(color: Colors.white)),
+                    const SizedBox(height: AppGap.xs),
+                    Text(text, style: AppText.detail.copyWith(color: Colors.white)),
+                  ],
+                ),
+              ),
+              if (isIn) ...[
+                const SizedBox(width: AppGap.m),
+                Icon(done ? Icons.check_circle_rounded : Icons.fitness_center_rounded,
+                    color: Colors.white, size: 28),
+              ],
+            ],
+          ),
+          if (!done) ...[
+            const SizedBox(height: AppGap.l),
+            AppButton.soft(isIn ? 'Scan to check out' : 'Scan to check in',
+                icon: Icons.qr_code_scanner_rounded, wide: true, onPressed: onScan),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// This week against the member's own goal, and the weeks in a row it was reached.
+class _WeekCard extends StatelessWidget {
+  final Visits visits;
+  final VoidCallback onChange;
+  const _WeekCard(this.visits, {required this.onChange});
+
+  @override
+  Widget build(BuildContext context) {
+    final left = visits.weeklyGoal - visits.thisWeek;
+    final weeks = visits.weeksInARow;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(AppGap.l, AppGap.xs, AppGap.l, AppGap.l),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          /// Card Header Row: Title & Month Badge
+          SectionTitle('This week', action: 'Change goal', onAction: onChange),
+          Text(
+              left < 0
+                  ? '${_visits(visits.thisWeek)}, goal ${visits.weeklyGoal}'
+                  : '${visits.thisWeek} of ${_visits(visits.weeklyGoal)}',
+              style: AppText.title),
+          const SizedBox(height: AppGap.s),
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < visits.weeklyGoal; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: i < visits.thisWeek ? AppColors.primary : AppColors.border,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+              left <= 0
+                  ? 'Goal reached. Well done!'
+                  : left == 1
+                      ? 'Come once more this week to reach your goal.'
+                      : 'Come $left more times this week to reach your goal.',
+              style: AppText.detail),
+          if (weeks > 1) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: StatusLabel('$weeks weeks in a row', Status.good,
+                  icon: Icons.local_fire_department_rounded),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  final MemberDetailsData data;
+  final bool ending;
+  const _PlanCard(this.data, {required this.ending});
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = data.plan!;
+    final days = plan.daysLeft;
+    final ended = days != null && days < 0;
+    final date =
+        plan.expiryDate == null ? null : DateFormat('d MMM yyyy').format(plan.expiryDate!);
+
+    final (title, status) = switch (days) {
+      null => ('No end date', Status.neutral),
+      < 0 => ('Your plan has ended', Status.bad),
+      0 => ('Your plan ends today', Status.attention),
+      1 => ('Plan ends tomorrow', Status.attention),
+      <= _endingDays => ('Plan ends in $days days', Status.attention),
+      _ => ('$days days left', Status.good),
+    };
+    final phone = data.gym?.phone ?? '';
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Plan: ${plan.planName ?? 'Membership'}', style: AppText.detail),
+          const SizedBox(height: 2),
+          Text(title,
+              style: AppText.section.copyWith(color: ending ? status.color : null)),
+          if (date != null)
+            Text(ended ? 'It ended on $date.' : 'Valid till $date', style: AppText.detail),
+          if (data.member?.memberStatus == 'inactive') ...[
+            const SizedBox(height: AppGap.s),
+            const Align(
+                alignment: Alignment.centerLeft, child: StatusLabel('Inactive', Status.neutral)),
+          ],
+          if (ending && phone.isNotEmpty) ...[
+            const SizedBox(height: AppGap.m),
+            AppButton.soft('Message gym',
+                wide: true,
+                iconWidget: const FaIcon(FontAwesomeIcons.whatsapp,
+                    size: 20, color: AppColors.primaryDark),
+                onPressed: () =>
+                    SupportHelper.openWhatsApp(message: renewMessage(data), phone: phone)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The text of "Message gym", ready to send.
+String renewMessage(MemberDetailsData data) {
+  final plan = data.plan;
+  final ended = (plan?.daysLeft ?? 0) < 0;
+  final date = plan?.expiryDate == null
+      ? ''
+      : ' on ${DateFormat('d MMM yyyy').format(plan!.expiryDate!)}';
+  return 'Hi ${data.gym?.gymName ?? ''}, this is ${data.member?.name ?? 'a member'} '
+      '(${data.member?.mobNo ?? ''}). My plan ${ended ? 'ended' : 'ends'}$date. '
+      'I would like to renew it.';
+}
+
+class _BadgesCard extends StatelessWidget {
+  final Visits visits;
+  const _BadgesCard(this.visits);
+
+  @override
+  Widget build(BuildContext context) {
+    final next = visits.nextMilestone;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDE9FE),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.calendar_month_rounded,
-                        color: Color(0xFF6C63FF),
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        "Attendance",
-                        style: TextStyle(
-                          fontSize: isTablet ? 18 : 16,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  currentMonth,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF475569),
-                  ),
-                ),
-              ),
+              for (final m in milestones) MilestoneBadge(m, earned: visits.total >= m),
             ],
           ),
-
-          const SizedBox(height: 8),
-
-          /// Sundays excluded note chip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 13,
-                  color: Color(0xFF64748B),
-                ),
-                SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    "Sundays are excluded from working days",
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF64748B),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          /// Circular Progress & Detailed Stats Row
-          Row(
-            children: [
-              /// Circular Progress Indicator
-              SizedBox(
-                height: isTablet ? 110 : 96,
-                width: isTablet ? 110 : 96,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox(
-                      height: isTablet ? 110 : 96,
-                      width: isTablet ? 110 : 96,
-                      child: CircularProgressIndicator(
-                        value: successPercentage,
-                        strokeWidth: 9,
-                        backgroundColor: const Color(0xFFF1F5F9),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Color(0xFF6C63FF),
-                        ),
-                      ),
-                    ),
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          "$presentDays",
-                          style: TextStyle(
-                            fontSize: isTablet ? 28 : 24,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
-                            height: 1,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "/$totalDays Days",
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(width: 16),
-
-              /// Detailed Stat Pills
-              Expanded(
-                child: Column(
-                  children: [
-                    _attendanceStatTile(
-                      label: "Present",
-                      value: "$presentDays Days",
-                      color: const Color(0xFF10B981),
-                      bgColor: const Color(0xFFECFDF5),
-                      icon: Icons.check_circle_outline_rounded,
-                    ),
-                    const SizedBox(height: 6),
-                    _attendanceStatTile(
-                      label: "Absent",
-                      value: "$absentDays Days",
-                      color: const Color(0xFFEF4444),
-                      bgColor: const Color(0xFFFEF2F2),
-                      icon: Icons.cancel_outlined,
-                    ),
-                    const SizedBox(height: 6),
-                    _attendanceStatTile(
-                      label: "Punctuality",
-                      value: "${(successPercentage * 100).toStringAsFixed(0)}% Score",
-                      color: const Color(0xFF6C63FF),
-                      bgColor: const Color(0xFFF5F3FF),
-                      icon: Icons.speed_rounded,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _attendanceStatTile({
-    required String label,
-    required String value,
-    required Color color,
-    required Color bgColor,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 15),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ),
+          const SizedBox(height: AppGap.m),
           Text(
-            value,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
+              next == null
+                  ? '${_visits(visits.total)} so far. You have every badge!'
+                  : '${_visits(visits.total)} so far, '
+                      '${next - visits.total} more for the next badge.',
+              style: AppText.detail),
         ],
-      ),
-    );
-  }
-
-  /// -------------------------------------------------------------
-  /// 5. QUICK ACTIONS SECTION (Overflow-free & no duplicate QR card)
-  /// -------------------------------------------------------------
-  Widget _buildQuickActions(BuildContext context, MemberDetailsData? data, bool isTablet) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Text(
-              "Quick Actions",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
-                letterSpacing: -0.2,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              height: 6,
-              width: 6,
-              decoration: const BoxDecoration(
-                color: Color(0xFF6C63FF),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 12),
-
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: isTablet ? 1.7 : 1.15,
-          children: [
-            /// 1. GYM RECEPTION / TIMINGS
-            _quickActionCard(
-              title: "Gym Reception",
-              subtitle: "${data?.gym?.openingTime ?? 'Open'} - ${data?.gym?.closingTime ?? 'Close'}",
-              icon: Icons.access_time_filled_rounded,
-              color: const Color(0xFF10B981),
-              bgColor: const Color(0xFFECFDF5),
-              onTap: () {
-                _showGymInfoDialog(context, data?.gym);
-              },
-            ),
-
-            /// 2. MEMBERSHIP DETAILS
-            _quickActionCard(
-              title: "My Membership",
-              subtitle: data?.plan?.planName ?? "View plan status",
-              icon: Icons.card_membership_rounded,
-              color: const Color(0xFF6C63FF),
-              bgColor: const Color(0xFFEDE9FE),
-              onTap: () {
-                _showMembershipDetailsSheet(context, data);
-              },
-            ),
-
-            /// 3. WORKOUT ROUTINE
-            _quickActionCard(
-              title: "Workout Split",
-              subtitle: "Coming soon", // not built yet (C-B4)
-              icon: Icons.fitness_center_rounded,
-              color: const Color(0xFF0284C7),
-              bgColor: const Color(0xFFF0F9FF),
-              onTap: () {
-                _showFeatureSheet(
-                  context,
-                  title: "Workout Split & Routine",
-                  icon: Icons.fitness_center_rounded,
-                  color: const Color(0xFF0284C7),
-                  description:
-                      "Coming soon: track your exercises, sets, reps and personal records, and follow workout splits from your gym. This feature arrives in a future update.",
-                );
-              },
-            ),
-
-            /// 4. NUTRITION & DIET
-            _quickActionCard(
-              title: "Diet Plan",
-              subtitle: "Coming soon", // not built yet (C-B4)
-              icon: Icons.restaurant_rounded,
-              color: const Color(0xFFD97706),
-              bgColor: const Color(0xFFFFFBEB),
-              onTap: () {
-                _showFeatureSheet(
-                  context,
-                  title: "Daily Nutrition & Diet",
-                  icon: Icons.restaurant_rounded,
-                  color: const Color(0xFFD97706),
-                  description:
-                      "Coming soon: daily calorie and protein targets and a diet plan from your gym. This feature arrives in a future update.",
-                );
-              },
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _quickActionCard({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required Color bgColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 20),
-                ),
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  color: Colors.grey.shade400,
-                  size: 15,
-                ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF64748B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Gym Info Dialog
-  void _showGymInfoDialog(BuildContext context, Gym? gym) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFECFDF5),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.business_rounded,
-                  color: Color(0xFF10B981),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  gym?.gymName ?? "Gym Details",
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (gym?.address != null && gym!.address!.isNotEmpty) ...[
-                const Text(
-                  "Address",
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  gym.address!,
-                  style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
-                ),
-                const SizedBox(height: 14),
-              ],
-              const Text(
-                "Gym Timings",
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                "Opening: ${gym?.openingTime ?? 'N/A'}\nClosing: ${gym?.closingTime ?? 'N/A'}",
-                style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B), height: 1.4),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                "Close",
-                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF6C63FF)),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  /// Dedicated Membership Details Bottom Sheet (Clean, No Technical IDs)
-  void _showMembershipDetailsSheet(
-    BuildContext context,
-    MemberDetailsData? data,
-  ) {
-    final plan = data?.plan;
-    final member = data?.member;
-    final gym = data?.gym;
-
-    final String status = (member?.memberStatus ?? "active").toUpperCase();
-    final bool isActive = status == "ACTIVE";
-
-    String expiryText = "No Expiry Date";
-    if (plan?.expiryDate != null) {
-      final expLocal = plan!.expiryDate!.toLocal();
-      final formatted = DateFormat("dd MMM yyyy").format(expLocal);
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final expDay = DateTime(expLocal.year, expLocal.month, expLocal.day);
-      final int daysLeft = expDay.difference(today).inDays;
-
-      if (daysLeft < 0) {
-        expiryText = "Expired on $formatted";
-      } else if (daysLeft == 0) {
-        expiryText = "Expires Today ($formatted)";
-      } else if (daysLeft == 1) {
-        expiryText = "Expires Tomorrow ($formatted)";
-      } else {
-        expiryText = "$formatted ($daysLeft days left)";
-      }
-    }
-
-    String joinedText = "N/A";
-    if (member?.joiningDate != null) {
-      try {
-        final jDate = member!.joiningDate!.toLocal();
-        joinedText = DateFormat("dd MMM yyyy").format(jDate);
-      } catch (_) {}
-    }
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(28),
-              topRight: Radius.circular(28),
-            ),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    height: 4,
-                    width: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF6C63FF).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.card_membership_rounded,
-                            color: Color(0xFF6C63FF),
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Text(
-                          "Membership Details",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isActive
-                            ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                            : const Color(0xFFEF4444).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        status,
-                        style: TextStyle(
-                          color: isActive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // Details Card
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      _membershipDetailRow(
-                        icon: Icons.fitness_center_rounded,
-                        iconColor: const Color(0xFF6C63FF),
-                        title: "Current Plan",
-                        value: plan?.planName ?? "General Membership",
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 10),
-                        child: Divider(height: 1, color: Color(0xFFE2E8F0)),
-                      ),
-                      _membershipDetailRow(
-                        icon: Icons.timer_outlined,
-                        iconColor: const Color(0xFFF59E0B),
-                        title: "Plan Validity",
-                        value: expiryText,
-                      ),
-                      if (joinedText != "N/A") ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 10),
-                          child: Divider(height: 1, color: Color(0xFFE2E8F0)),
-                        ),
-                        _membershipDetailRow(
-                          icon: Icons.calendar_today_rounded,
-                          iconColor: const Color(0xFF10B981),
-                          title: "Joined On",
-                          value: joinedText,
-                        ),
-                      ],
-                      if (gym?.gymName != null && gym!.gymName!.isNotEmpty) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 10),
-                          child: Divider(height: 1, color: Color(0xFFE2E8F0)),
-                        ),
-                        _membershipDetailRow(
-                          icon: Icons.business_rounded,
-                          iconColor: const Color(0xFF0284C7),
-                          title: "Gym Center",
-                          value: gym.gymName!,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F172A),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: const Text(
-                      "Close",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _membershipDetailRow({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String value,
-  }) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: iconColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: iconColor, size: 18),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Feature Informational Modal
-  void _showFeatureSheet(
-    BuildContext context, {
-    required String title,
-    required IconData icon,
-    required Color color,
-    required String description,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(28),
-              topRight: Radius.circular(28),
-            ),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    height: 4,
-                    width: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(icon, color: color, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF475569),
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F172A),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text("Got It"),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// -------------------------------------------------------------
-  /// SKELETON LOADER
-  /// -------------------------------------------------------------
-  Widget _buildSkeletonLoader(bool isTablet) {
-    return Shimmer.fromColors(
-      baseColor: Colors.grey.shade200,
-      highlightColor: Colors.grey.shade50,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: isTablet ? 32 : 18,
-          vertical: isTablet ? 24 : 16,
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Container(
-                  height: 48,
-                  width: 48,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(height: 16, width: 140, color: Colors.white),
-                    const SizedBox(height: 6),
-                    Container(height: 12, width: 90, color: Colors.white),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Container(
-              height: 48,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              height: 180,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(26),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              height: 170,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(26),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -8,7 +8,6 @@ import 'package:zymmanagement/owner/models/attendance_by_date_response.dart' as 
 import 'package:zymmanagement/owner/models/today_attendance_response.dart' as today;
 import 'package:zymmanagement/owner/models/today_checkoutmember_response.dart' as checked_out;
 import 'package:zymmanagement/owner/models/today_presentmember_response.dart' as present;
-import 'package:zymmanagement/user/features/selfscan/presentation/widgets/self_scan_button.dart';
 import 'package:zymmanagement/user/features/selfscan/self_scan_logic.dart';
 import 'package:zymmanagement/utils/location_helper.dart';
 
@@ -106,11 +105,5 @@ void main() {
       expect(today.AttendanceData.fromJson({'_id': 'b'}).flagged, isFalse);
       expect(today.AttendanceData.fromJson(json).toJson()['flagged'], isTrue);
     });
-  });
-
-  testWidgets('SelfScanButton shows its label', (t) async {
-    await t.pumpWidget(wrap(const SelfScanButton()));
-    expect(find.text('Scan Gym QR'), findsOneWidget);
-    expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
   });
 }

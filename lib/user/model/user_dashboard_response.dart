@@ -33,7 +33,13 @@ class MemberDetailsData {
   final TodayAttendance? todayAttendance;
   final AttendanceSummary? attendanceSummary;
 
+  /// The server's day, "2026-12-29". Null, like [visits], from an older server.
+  final String? today;
+  final Visits? visits;
+
   MemberDetailsData({
+    this.today,
+    this.visits,
     this.member,
     this.plan,
     this.gym,
@@ -43,6 +49,10 @@ class MemberDetailsData {
 
   factory MemberDetailsData.fromJson(Map<String, dynamic> json) {
     return MemberDetailsData(
+      today: json['today'],
+      visits: json['visits'] != null
+          ? Visits.fromJson(json['visits'])
+          : null,
       member: json['member'] != null
           ? Member.fromJson(json['member'])
           : null,
@@ -63,6 +73,8 @@ class MemberDetailsData {
 
   Map<String, dynamic> toJson() {
     return {
+      'today': today,
+      'visits': visits?.toJson(),
       'member': member?.toJson(),
       'plan': plan?.toJson(),
       'gym': gym?.toJson(),
@@ -163,7 +175,11 @@ class Gym {
   final String? openingTime;
   final String? closingTime;
 
+  /// The owner's mobile.
+  final String? phone;
+
   Gym({
+    this.phone,
     this.gymName,
     this.gymImage,
     this.address,
@@ -173,6 +189,7 @@ class Gym {
 
   factory Gym.fromJson(Map<String, dynamic> json) {
     return Gym(
+      phone: json['phone']?.toString(),
       gymName: json['gymName'],
       gymImage: json['gymImage'],
       address: json['address'],
@@ -183,6 +200,7 @@ class Gym {
 
   Map<String, dynamic> toJson() {
     return {
+      'phone': phone,
       'gymName': gymName,
       'gymImage': gymImage,
       'address': address,
@@ -190,6 +208,43 @@ class Gym {
       'closingTime': closingTime,
     };
   }
+}
+
+/// The member's visits to this gym: the badges, this week's goal, this month's days.
+class Visits {
+  final int total;
+  final int thisWeek;
+  final int weeklyGoal;
+  final int weeksInARow;
+  final int? nextMilestone;
+  final List<String> daysThisMonth;
+
+  Visits({
+    required this.total,
+    required this.thisWeek,
+    required this.weeklyGoal,
+    required this.weeksInARow,
+    required this.nextMilestone,
+    required this.daysThisMonth,
+  });
+
+  factory Visits.fromJson(Map<String, dynamic> json) => Visits(
+        total: json['total'] ?? 0,
+        thisWeek: json['thisWeek'] ?? 0,
+        weeklyGoal: json['weeklyGoal'] ?? 3,
+        weeksInARow: json['weeksInARow'] ?? 0,
+        nextMilestone: json['nextMilestone'],
+        daysThisMonth: List<String>.from(json['daysThisMonth'] ?? const []),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'total': total,
+        'thisWeek': thisWeek,
+        'weeklyGoal': weeklyGoal,
+        'weeksInARow': weeksInARow,
+        'nextMilestone': nextMilestone,
+        'daysThisMonth': daysThisMonth,
+      };
 }
 
 class TodayAttendance {
